@@ -526,69 +526,144 @@ if (!root.dataset.ready) {
 
   // Drips
   function buildDrips(radius, topY, bottomY) {
-    const col = hexToThreeColor(dripColor);
-    const mat = new THREE.MeshPhysicalMaterial({
-      color: col,
-      roughness: 0.08,
-      metalness: 0.0,
-      clearcoat: 1.0,
-      ior: 1.5,
-    });
-
+    const col   = hexToThreeColor(dripColor);
     const tierH = topY - bottomY;
 
-    // 1. Top pooled cap — solid cylinder covering the top with no radial streaks
-    const capGeo = new THREE.CylinderGeometry(radius + 0.01, radius + 0.01, 0.03, 96);
-    const capMesh = new THREE.Mesh(capGeo, mat);
-    capMesh.position.y = topY + 0.02;
-    cakeGroup.add(capMesh);
+    // Realistic chocolate ganache — glossy but not mirror-like
+    const mat = new THREE.MeshPhysicalMaterial({
+      color:              col,
+      roughness:          0.16,
+      metalness:          0.0,
+      clearcoat:          0.55,
+      clearcoatRoughness: 0.14,
+    });
 
-    // 2. Rolled overflow rim — thick torus lip at the top edge
-    const rimGeo = new THREE.TorusGeometry(radius + 0.008, 0.032, 16, 96);
-    const rimMesh = new THREE.Mesh(rimGeo, mat);
-    rimMesh.rotation.x = Math.PI / 2;
-    rimMesh.position.y = topY;
-    cakeGroup.add(rimMesh);
+    // ── Deterministic seeded RNG ─────────────────────────────────────────────
+    // Seeded from tier geometry so drips are stable across re-renders but each
+    // tier gets its own unique layout.
+    let _s = ((Math.round(radius * 997) * 7919) ^ (Math.round(topY * 883) * 6271)) | 0;
+    _s = _s || 0xCAFE;
+    function rng() {
+      _s = (Math.imul(_s, 1664525) + 1013904223) | 0;
+      return (_s >>> 0) / 0x100000000;
+    }
 
-    // 3. Individual drips
-    const NUM_DRIPS = 32;
-    const step = (Math.PI * 2) / NUM_DRIPS;
+    // ── 1. Top cap ───────────────────────────────────────────────────────────
+    // Slightly larger than cake radius so it covers the buttercream edge.
+    // Thin but tall enough to be visible as a chocolate layer from the side.
+    const CAP_H  = Math.max(0.016, radius * 0.020);
+    const CAP_R  = radius + radius * 0.007;
+    const capGeo = new THREE.CylinderGeometry(CAP_R, CAP_R, CAP_H, 128, 1);
+    const capM   = new THREE.Mesh(capGeo, mat);
+    capM.position.y = topY + CAP_H * 0.5 + 0.0005;
+    capM.renderOrder = 1;
+    cakeGroup.add(capM);
 
-    for (let i = 0; i < NUM_DRIPS; i++) {
-      const angle = step * i + (Math.random() - 0.5) * step * 0.5;
-      const roll  = Math.random();
-      let dripLen = roll < 0.25 ? tierH * (0.05 + Math.random() * 0.10)
-                  : roll < 0.75 ? tierH * (0.18 + Math.random() * 0.28)
-                  :               tierH * (0.48 + Math.random() * 0.30);
+    // ── 2. Overflow rim (torus) ──────────────────────────────────────────────
+    // The ganache rounds over the top edge before dripping down.
+    // Tube radius and torus centre scale with the cake radius.
+    const RIM_TUBE  = radius * 0.046;
+    const RIM_CTR   = radius + radius * 0.002;
+    const rimGeo    = new THREE.TorusGeometry(RIM_CTR, RIM_TUBE, 24, 128);
+    const rimM      = new THREE.Mesh(rimGeo, mat);
+    rimM.rotation.x = Math.PI / 2;
+    // Sit so the top of the torus blends into the cap underside
+    rimM.position.y = topY - RIM_TUBE * 0.30;
+    cakeGroup.add(rimM);
 
-      // Clamp so tip bulb never goes below the cake base
-      const tipBulbR = 0.026;
-      const minTipY  = bottomY + tipBulbR * 1.35 + 0.01;
-      const maxLen   = topY - minTipY;
-      dripLen        = Math.min(dripLen, maxLen);
+    // ── 3. Individual drips ──────────────────────────────────────────────────
+    // Walk around the circumference with irregular gap sizes so spacing is
+    // never perfectly uniform — clusters, pairs and wide gaps all occur.
+    const BASE_STEP = (Math.PI * 2) / Math.round(radius * 17 + 15);
+    const angles    = [];
+    let cursor      = rng() * BASE_STEP;          // randomised start offset
+    while (cursor < Math.PI * 2) {
+      angles.push(cursor);
+      const g = rng();
+      // 14% chance close pair, 72% normal, 14% wide gap
+      cursor += g < 0.14
+        ? BASE_STEP * (0.32 + rng() * 0.26)
+        : g < 0.86
+        ? BASE_STEP * (0.72 + rng() * 0.58)
+        : BASE_STEP * (1.55 + rng() * 1.05);
+    }
 
-      const sx = Math.sin(angle) * (radius + 0.008);
-      const sz = Math.cos(angle) * (radius + 0.008);
+    // Drips start inside the rim and cannot end below the tier base
+    const DRIP_Y0  = topY - RIM_TUBE * 0.38;
+    const MAX_LEN  = (topY - RIM_TUBE * 0.38) - bottomY - radius * 0.01;
 
-      // 3a. Root connection sphere — soft U-shape where drip meets the rim
-      const rootGeo  = new THREE.SphereGeometry(0.038, 16, 16);
-      const rootMesh = new THREE.Mesh(rootGeo, mat);
-      rootMesh.scale.set(1.1, 0.65, 1.1);
-      rootMesh.position.set(sx, topY, sz);
-      cakeGroup.add(rootMesh);
+    for (const angle of angles) {
+      // ── Length — five bands, no obvious repeating pattern ──
+      const r1 = rng(), r2 = rng();
+      let len =
+          r1 < 0.10 ? tierH * (0.04 + r2 * 0.05)   // stub
+        : r1 < 0.28 ? tierH * (0.10 + r2 * 0.13)   // short
+        : r1 < 0.63 ? tierH * (0.24 + r2 * 0.25)   // medium
+        : r1 < 0.86 ? tierH * (0.50 + r2 * 0.26)   // long
+        :             tierH * (0.76 + r2 * 0.17);   // very long
+      len = Math.min(len, MAX_LEN);
 
-      // 3b. Tapered stem
-      const stemGeo  = new THREE.CylinderGeometry(0.012, 0.022, dripLen, 16);
-      const stemMesh = new THREE.Mesh(stemGeo, mat);
-      stemMesh.position.set(sx, topY - dripLen / 2, sz);
-      cakeGroup.add(stemMesh);
+      // ── Width — varies per drip, all dims scale with radius ──
+      const wm    = 0.78 + rng() * 0.72;           // width multiplier
+      const baseW = radius * 0.0132 * wm;          // body half-width
+      const neckW = baseW * (1.38 + rng() * 0.32); // wider at the rim junction
+      const bulbW = baseW * (1.16 + rng() * 0.26); // droplet tip
 
-      // 3c. Bulb tip — elongated sphere at the bottom of the stem
-      const bulbGeo  = new THREE.SphereGeometry(tipBulbR, 16, 16);
-      const bulbMesh = new THREE.Mesh(bulbGeo, mat);
-      bulbMesh.scale.set(1, 1.35, 1);
-      bulbMesh.position.set(sx, topY - dripLen, sz);
-      cakeGroup.add(bulbMesh);
+      // ── LatheGeometry profile ────────────────────────────────────────────
+      // Points are (half-width, y-from-drip-top).  The profile traces:
+      //   splay at crown → neck peak → smooth narrowing → parallel body
+      //   → gentle bulge into teardrop → rounded tip.
+      const pts = [];
+      const N   = 28;
+      for (let j = 0; j <= N; j++) {
+        const t = j / N;
+        let w;
+
+        if (t < 0.07) {
+          // Crown: ramps from partial neckW up to full neckW
+          w = neckW * (0.68 + (t / 0.07) * 0.32);
+        } else if (t < 0.22) {
+          // Neck → body: smoothstep so there's no crease
+          const s  = (t - 0.07) / 0.15;
+          const ss = s * s * (3 - 2 * s);
+          w = neckW + (baseW - neckW) * ss;
+        } else if (t < 0.78) {
+          // Body: nearly parallel with a tiny organic micro-ripple
+          const s     = (t - 0.22) / 0.56;
+          const micro = Math.sin(t * 19.3 + angle * 5.7) * baseW * 0.028;
+          w = baseW * (1.0 - s * 0.04) + micro;
+        } else if (t < 0.89) {
+          // Swell into bulb tip
+          const s  = (t - 0.78) / 0.11;
+          const ss = s * s * (3 - 2 * s);
+          w = baseW * 0.97 + (bulbW - baseW * 0.97) * ss;
+        } else {
+          // Round off to a point
+          const s = (t - 0.89) / 0.11;
+          w = bulbW * (1 - s) * Math.sqrt(Math.max(0, 1 - s * 0.55));
+        }
+
+        pts.push(new THREE.Vector2(Math.max(0.0004, w), -len * t));
+      }
+
+      const geo  = new THREE.LatheGeometry(pts, 14);
+      const mesh = new THREE.Mesh(geo, mat);
+
+      // ── Orientation ──────────────────────────────────────────────────────
+      // rotation.y = angle  →  local +Z becomes radially outward,
+      //                         local +X becomes tangential.
+      // scale.z = 0.50       →  compress in the radial direction so the drip
+      //                         lies against the cake surface instead of
+      //                         protruding as a full 3D blob.
+      mesh.rotation.y = angle;
+      mesh.scale.z    = 0.50;
+
+      mesh.position.set(
+        Math.sin(angle) * radius,
+        DRIP_Y0,
+        Math.cos(angle) * radius
+      );
+      cakeGroup.add(mesh);
     }
   }
 
