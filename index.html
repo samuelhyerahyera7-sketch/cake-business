@@ -591,9 +591,8 @@ if (!root.dataset.ready) {
     const DRIP_Y0  = topY - RIM_TUBE * 0.38;
     const MAX_LEN  = (topY - RIM_TUBE * 0.38) - bottomY - radius * 0.01;
 
-    // Radial depth of ganache ribbon (thin — like real poured chocolate)
-    const DEPTH = radius * 0.022;
-    const BEVEL = DEPTH * 0.36;
+    // Radial depth of ganache ribbon — keep thin so it reads as poured, not extruded
+    const DEPTH = radius * 0.011;
 
     for (const angle of angles) {
       // ── Length — five bands ──
@@ -607,9 +606,9 @@ if (!root.dataset.ready) {
       len = Math.min(len, MAX_LEN);
 
       // ── Width — tangential half-widths ──
-      const wm     = 0.78 + rng() * 0.72;
-      const topHW  = radius * 0.038 * wm;          // wider at crown (merges with rim)
-      const botHW  = topHW * (0.75 + rng() * 0.15); // slight taper toward tip
+      const wm     = 0.55 + rng() * 0.55;
+      const topHW  = radius * 0.026 * wm;          // narrower — real drips are quite thin
+      const botHW  = topHW * (0.78 + rng() * 0.14); // slight taper toward tip
       const tipR   = botHW * (0.95 + rng() * 0.20); // rounded tip radius
       const k      = 0.5523 * tipR;                  // Bezier quarter-circle constant
 
@@ -635,11 +634,8 @@ if (!root.dataset.ready) {
       shape.lineTo(-topHW, 0);
 
       const geo  = new THREE.ExtrudeGeometry(shape, {
-        depth:          DEPTH,
-        bevelEnabled:   true,
-        bevelThickness: BEVEL,
-        bevelSize:      BEVEL,
-        bevelSegments:  3,
+        depth:        DEPTH,
+        bevelEnabled: false,
       });
 
       const mesh = new THREE.Mesh(geo, mat);
