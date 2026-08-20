@@ -65,9 +65,6 @@ body{margin:0;padding:18px;background:#fff;color:#222;font-family:Arial,Helvetic
 #cake360Stable .file-box{border:1px dashed rgba(0,0,0,.18);border-radius:12px;padding:10px;background:rgba(255,255,255,.35)}
 #cake360Stable .file-name{margin-top:6px;font-size:10px;color:#666;word-break:break-all}
 #cake360Stable .remove-image{width:100%;height:32px;border:1px solid var(--viz-border);background:var(--viz-card);border-radius:9px;font-size:11px;cursor:pointer}
-#cake360Stable .finish-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:5px}
-#cake360Stable .finish-btn{height:32px;border:1px solid var(--viz-border);background:var(--viz-card);border-radius:8px;font-size:10px;padding:0 4px;cursor:pointer}
-#cake360Stable .finish-btn.active{background:var(--viz-accent);color:var(--viz-accent-text);border-color:var(--viz-accent)}
 #cake360Stable .dec-grid{display:grid;grid-template-columns:1fr 1fr;gap:6px}
 #cake360Stable .dec-btn{height:34px;border:1px solid var(--viz-border);background:var(--viz-card);border-radius:10px;font-size:11px;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:3px}
 #cake360Stable .dec-btn.active{background:var(--viz-accent);color:var(--viz-accent-text);border-color:var(--viz-accent)}
@@ -157,18 +154,6 @@ body{margin:0;padding:18px;background:#fff;color:#222;font-family:Arial,Helvetic
         <button class="swatch" data-color="#f8f8f6" style="background:#f8f8f6;border-color:#ccc" type="button" title="White"></button>
         <button class="swatch" data-color="#2d1a0e" style="background:#2d1a0e" type="button" title="Dark chocolate"></button>
         <input id="customColor" type="color" value="#f1e7d8" class="h-8 w-8 rounded-full border-2 p-0 cursor-pointer" style="border-color:rgba(100,100,100,.2)">
-      </div>
-    </div>
-
-    <!-- Finish -->
-    <div class="group">
-      <h2>Finish</h2>
-      <div class="finish-grid">
-        <button class="finish-btn active" data-finish="buttercream" type="button">Butter</button>
-        <button class="finish-btn" data-finish="fondant" type="button">Fondant</button>
-        <button class="finish-btn" data-finish="ganache" type="button">Ganache</button>
-        <button class="finish-btn" data-finish="whiteChoc" type="button">W.Choc</button>
-        <button class="finish-btn" data-finish="mirrorGlaze" type="button">Mirror</button>
       </div>
     </div>
 
@@ -310,7 +295,6 @@ if (!root.dataset.ready) {
 
   // State
   let icing = '#f1e7d8';
-  let finish = 'buttercream';
   let placement = 'side';
   let uploaded = null;
   let azimuth = 0;
@@ -396,18 +380,6 @@ if (!root.dataset.ready) {
     return new THREE.Color(r / 255, g / 255, b / 255);
   }
 
-  function blendColor(hex1, hex2, t) {
-    const [r1, g1, b1] = hexToRgb(hex1);
-    const [r2, g2, b2] = hexToRgb(hex2);
-    return `rgb(${Math.round(r1 + (r2 - r1) * t)},${Math.round(g1 + (g2 - g1) * t)},${Math.round(b1 + (b2 - b1) * t)})`;
-  }
-
-  function getEffectiveIcingColor() {
-    if (finish === 'ganache') return blendColor(icing, '#1e0a00', 0.72);
-    if (finish === 'whiteChoc') return blendColor(icing, '#fdf3e4', 0.58);
-    return icing;
-  }
-
   // Camera
   function setCameraFromState() {
     const maxEl = Math.PI / 2 - 0.035;
@@ -430,23 +402,11 @@ if (!root.dataset.ready) {
     setCameraFromState();
   }
 
-  // Finish material properties
-  function getFinishProps() {
-    const map = {
-      buttercream: { roughness: 0.91, metalness: 0, clearcoat: 0, clearcoatRoughness: 0 },
-      fondant:     { roughness: 0.70, metalness: 0.01, clearcoat: 0.18, clearcoatRoughness: 0.55 },
-      ganache:     { roughness: 0.08, metalness: 0.02, clearcoat: 0.97, clearcoatRoughness: 0.04 },
-      whiteChoc:   { roughness: 0.13, metalness: 0.01, clearcoat: 0.92, clearcoatRoughness: 0.08 },
-      mirrorGlaze: { roughness: 0.03, metalness: 0.28, clearcoat: 1.0,  clearcoatRoughness: 0.01 },
-    };
-    return map[finish] || map.buttercream;
-  }
-
   function makeMaterial(tex, isTopSurface) {
-    const props = getFinishProps();
     const mat = new THREE.MeshPhysicalMaterial({
       map: tex,
-      ...props,
+      roughness: 0.91,
+      metalness: 0,
       side: THREE.DoubleSide,
     });
     if (isTopSurface) {
@@ -465,90 +425,32 @@ if (!root.dataset.ready) {
     cv.width = w; cv.height = h;
     const ctx = cv.getContext('2d');
 
-    ctx.fillStyle = getEffectiveIcingColor();
+    ctx.fillStyle = icing;
     ctx.fillRect(0, 0, w, h);
 
-    if (finish === 'buttercream') {
-      // Palette-knife horizontal strokes
-      for (let i = 0; i < 52; i++) {
-        const y = (i + 0.5) / 52 * h + (Math.random() - 0.5) * 2.5;
-        ctx.strokeStyle = Math.random() > 0.5 ? 'rgba(255,255,255,.06)' : 'rgba(60,40,24,.026)';
-        ctx.lineWidth = 0.5 + Math.random() * 0.5;
-        ctx.beginPath();
-        ctx.moveTo(0, y);
-        for (let x = 0; x <= w; x += 16) {
-          ctx.lineTo(x, y + Math.sin(x * 0.018 + i * 0.7) * 1.1);
-        }
-        ctx.stroke();
+    // Palette-knife horizontal strokes
+    for (let i = 0; i < 52; i++) {
+      const y = (i + 0.5) / 52 * h + (Math.random() - 0.5) * 2.5;
+      ctx.strokeStyle = Math.random() > 0.5 ? 'rgba(255,255,255,.06)' : 'rgba(60,40,24,.026)';
+      ctx.lineWidth = 0.5 + Math.random() * 0.5;
+      ctx.beginPath();
+      ctx.moveTo(0, y);
+      for (let x = 0; x <= w; x += 16) {
+        ctx.lineTo(x, y + Math.sin(x * 0.018 + i * 0.7) * 1.1);
       }
-      // Occasional wider swipe
-      for (let i = 0; i < 6; i++) {
-        const y = Math.random() * h;
-        ctx.strokeStyle = 'rgba(255,255,255,.04)';
-        ctx.lineWidth = 2 + Math.random() * 4;
-        ctx.beginPath();
-        ctx.moveTo(0, y);
-        for (let x = 0; x <= w; x += 32) {
-          ctx.lineTo(x, y + Math.sin(x * 0.01 + i) * 2.5);
-        }
-        ctx.stroke();
+      ctx.stroke();
+    }
+    // Occasional wider swipe
+    for (let i = 0; i < 6; i++) {
+      const y = Math.random() * h;
+      ctx.strokeStyle = 'rgba(255,255,255,.04)';
+      ctx.lineWidth = 2 + Math.random() * 4;
+      ctx.beginPath();
+      ctx.moveTo(0, y);
+      for (let x = 0; x <= w; x += 32) {
+        ctx.lineTo(x, y + Math.sin(x * 0.01 + i) * 2.5);
       }
-    } else if (finish === 'fondant') {
-      // Near-smooth with very subtle grain
-      for (let i = 0; i < 14; i++) {
-        const y = (i + 0.5) / 14 * h + (Math.random() - 0.5) * 5;
-        ctx.strokeStyle = Math.random() > 0.5 ? 'rgba(255,255,255,.02)' : 'rgba(0,0,0,.012)';
-        ctx.lineWidth = 0.7;
-        ctx.beginPath();
-        ctx.moveTo(0, y);
-        for (let x = 0; x <= w; x += 45) {
-          ctx.lineTo(x, y + Math.sin(x * 0.007 + i * 0.4) * 0.6);
-        }
-        ctx.stroke();
-      }
-    } else if (finish === 'ganache' || finish === 'whiteChoc') {
-      // Poured look with subtle surface variation
-      for (let i = 0; i < 10; i++) {
-        const y = (i + 0.5) / 10 * h;
-        ctx.strokeStyle = finish === 'ganache' ? 'rgba(255,255,255,.035)' : 'rgba(0,0,0,.018)';
-        ctx.lineWidth = 1.2;
-        ctx.beginPath();
-        ctx.moveTo(0, y);
-        for (let x = 0; x <= w; x += 70) {
-          ctx.lineTo(x, y + Math.sin(x * 0.005 + i * 0.25) * 1.8);
-        }
-        ctx.stroke();
-      }
-      // Specular hotspot suggestion
-      const gx = ctx.createLinearGradient(0, 0, 0, h);
-      gx.addColorStop(0, 'rgba(255,255,255,.06)');
-      gx.addColorStop(0.3, 'rgba(255,255,255,.01)');
-      gx.addColorStop(1, 'rgba(0,0,0,.02)');
-      ctx.fillStyle = gx;
-      ctx.fillRect(0, 0, w, h);
-    } else if (finish === 'mirrorGlaze') {
-      // Swirling iridescent color
-      const sweeps = [
-        [0.18, 0.5, 80, 80, 30],
-        [0.52, 0.5, 200, 60, 30],
-        [0.85, 0.5, 320, 70, 30],
-      ];
-      sweeps.forEach(([cx, cy, hue, s, l]) => {
-        const gx = ctx.createRadialGradient(cx * w, cy * h, 0, cx * w, cy * h, h * 0.5);
-        gx.addColorStop(0, `hsla(${hue},${s}%,${l}%,.22)`);
-        gx.addColorStop(0.5, `hsla(${(hue + 40) % 360},${s}%,${l + 15}%,.10)`);
-        gx.addColorStop(1, 'rgba(0,0,0,0)');
-        ctx.fillStyle = gx;
-        ctx.fillRect(0, 0, w, h);
-      });
-      // Vertical gloss band
-      const vg = ctx.createLinearGradient(0, 0, 0, h);
-      vg.addColorStop(0, 'rgba(255,255,255,.18)');
-      vg.addColorStop(0.35, 'rgba(255,255,255,.05)');
-      vg.addColorStop(0.65, 'rgba(0,0,0,.03)');
-      vg.addColorStop(1, 'rgba(255,255,255,.10)');
-      ctx.fillStyle = vg;
-      ctx.fillRect(0, 0, w, h);
+      ctx.stroke();
     }
 
     // Image upload overlay
@@ -986,15 +888,6 @@ if (!root.dataset.ready) {
     });
   });
   customColorIn.addEventListener('input', () => { icing = customColorIn.value; rebuild(); });
-
-  // Finish buttons
-  root.querySelectorAll('.finish-btn').forEach(btn => {
-    btn.addEventListener('click', () => {
-      finish = btn.dataset.finish;
-      root.querySelectorAll('.finish-btn').forEach(b => b.classList.toggle('active', b === btn));
-      rebuild();
-    });
-  });
 
   // Drip
   dripToggleChk.addEventListener('change', () => {
