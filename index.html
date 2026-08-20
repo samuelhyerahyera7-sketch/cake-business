@@ -529,68 +529,60 @@ if (!root.dataset.ready) {
     const col = hexToThreeColor(dripColor);
     const mat = new THREE.MeshPhysicalMaterial({
       color: col,
-      roughness: 0.03,
-      metalness: 0.02,
+      roughness: 0.04,
+      metalness: 0.0,
       clearcoat: 1.0,
       clearcoatRoughness: 0.02,
     });
 
-    // Full chocolate top cap — covers the entire surface like poured ganache
-    const capGeo = new THREE.CircleGeometry(radius - 0.01, 128);
+    // Full chocolate top cap — extends slightly past edge for natural overflow
+    const capGeo = new THREE.CircleGeometry(radius + 0.015, 128);
     const cap = new THREE.Mesh(capGeo, mat);
     cap.rotation.x = -Math.PI / 2;
-    cap.position.y = topY + 0.006;
+    cap.position.y = topY + 0.004;
     cap.renderOrder = 2;
     cakeGroup.add(cap);
 
-    // Thick overflow rim — the pooled lip of ganache at the edge
-    // Slightly flatten it by scaling y down
-    const rimGeo = new THREE.TorusGeometry(radius - 0.025, 0.065, 14, 96);
+    // Subtle pooled-ganache lip at the top edge
+    const rimGeo = new THREE.TorusGeometry(radius + 0.005, 0.026, 12, 96);
     const rim = new THREE.Mesh(rimGeo, mat);
     rim.rotation.x = Math.PI / 2;
-    rim.scale.y = 0.45;
+    rim.scale.y = 0.5;
     rim.position.y = topY - 0.01;
     cakeGroup.add(rim);
 
-    // Individual drips: thin channels, parallel sides, tapered rounded bottom
-    const dripCount = Math.round(16 + radius * 18);
+    // Drips: flat 2D shapes extruded radially outward, lying against the cake wall
+    // rotation.y = angle makes local +Z point radially outward (sin(a),0,cos(a))
+    // so the extrusion sits ON the surface rather than floating as a separate tube
+    const dripCount = Math.round(13 + radius * 13);
     for (let i = 0; i < dripCount; i++) {
       const baseAngle = (Math.PI * 2 / dripCount) * i;
-      const angle = baseAngle + (Math.random() - 0.5) * (Math.PI * 2 / dripCount * 0.55);
+      const angle = baseAngle + (Math.random() - 0.5) * (Math.PI * 2 / dripCount * 0.6);
 
-      // Distribution matching real drip cakes: mostly medium, some short stubs, a few long ones
       const roll = Math.random();
       let dripLen;
-      if      (roll < 0.18) dripLen = 0.06 + Math.random() * 0.12;  // short stubs
-      else if (roll < 0.72) dripLen = 0.22 + Math.random() * 0.42;  // medium
-      else                  dripLen = 0.60 + Math.random() * 0.60;  // long runners
+      if      (roll < 0.28) dripLen = 0.04 + Math.random() * 0.08;  // short stubs
+      else if (roll < 0.76) dripLen = 0.12 + Math.random() * 0.28;  // medium
+      else                  dripLen = 0.38 + Math.random() * 0.42;  // long runners
 
-      // Thin — real drips are only a few mm wide
-      const dripW = 0.014 + Math.random() * 0.016;
+      const dripW = 0.022 + Math.random() * 0.018;
+      const halfW = dripW * 0.5;
 
-      // Profile: flat parallel sides for ~70% of length, then smooth taper to rounded tip
-      const pts = [];
-      const seg = 28;
-      for (let j = 0; j <= seg; j++) {
-        const t = j / seg;
-        let w;
-        if (t < 0.68) {
-          w = dripW; // straight channel
-        } else {
-          // smooth quadratic taper
-          const p = (t - 0.68) / 0.32;
-          w = dripW * (1 - p * p * 0.97);
-        }
-        pts.push(new THREE.Vector2(Math.max(0.001, w), -dripLen * t));
-      }
+      // 2D outline: straight parallel sides, semicircle at the bottom tip
+      const shape = new THREE.Shape();
+      shape.moveTo(-halfW, 0);
+      shape.lineTo(halfW, 0);
+      shape.lineTo(halfW, -(dripLen - halfW));
+      shape.absarc(0, -(dripLen - halfW), halfW, 0, Math.PI, true);
+      shape.lineTo(-halfW, 0);
 
-      const geo = new THREE.LatheGeometry(pts, 10);
+      const geo = new THREE.ExtrudeGeometry(shape, { depth: 0.016, bevelEnabled: false });
       const mesh = new THREE.Mesh(geo, mat);
-      // Position flush with the outer surface of the cake
+      mesh.rotation.y = angle;
       mesh.position.set(
-        Math.sin(angle) * (radius - dripW * 0.5),
-        topY - 0.008,
-        Math.cos(angle) * (radius - dripW * 0.5)
+        Math.sin(angle) * radius,
+        topY,
+        Math.cos(angle) * radius
       );
       cakeGroup.add(mesh);
     }
