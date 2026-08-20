@@ -524,67 +524,121 @@ if (!root.dataset.ready) {
     return new THREE.LatheGeometry(pts, 192);
   }
 
-  // Drips
+  // Drips — single seamless parametric mesh
+  // The outer wall is a (θ, v) cylindrical strip.  dripDepth(θ) = rimH + max over
+  // all drips of raised-cosine(drip, θ), giving C¹-smooth U-shaped valleys between
+  // drips with no extra geometry.  The overflow lip is a radial sin-bulge confined
+  // to the top LIP_FRAC of v so the top-view silhouette stays a perfect circle.
   function buildDrips(radius, topY) {
     const col = hexToThreeColor(dripColor);
     const mat = new THREE.MeshPhysicalMaterial({
       color: col,
-      roughness: 0.04,
+      roughness: 0.06,
       metalness: 0.0,
       clearcoat: 1.0,
-      clearcoatRoughness: 0.02,
+      clearcoatRoughness: 0.04,
     });
 
-    // Full chocolate top cap — extends slightly past edge for natural overflow
-    const capGeo = new THREE.CircleGeometry(radius + 0.015, 128);
-    const cap = new THREE.Mesh(capGeo, mat);
-    cap.rotation.x = -Math.PI / 2;
-    cap.position.y = topY + 0.004;
-    cap.renderOrder = 2;
-    cakeGroup.add(cap);
+    // ── drip layout ──────────────────────────────────────────────────────────
+    const NUM_DRIPS = Math.round(14 + radius * 10);
+    const drips = [];
+    const baseStep = (Math.PI * 2) / NUM_DRIPS;
+    const tierH = radius * 1.3; // approximate tier height in world units
 
-    // Subtle pooled-ganache lip at the top edge
-    const rimGeo = new THREE.TorusGeometry(radius + 0.005, 0.026, 12, 96);
-    const rim = new THREE.Mesh(rimGeo, mat);
-    rim.rotation.x = Math.PI / 2;
-    rim.scale.y = 0.5;
-    rim.position.y = topY - 0.01;
-    cakeGroup.add(rim);
+    for (let i = 0; i < NUM_DRIPS; i++) {
+      const angle    = baseStep * i + (Math.random() - 0.5) * baseStep * 0.42;
+      const roll     = Math.random();
+      const len      = roll < 0.22 ? tierH * (0.04 + Math.random() * 0.10)
+                     : roll < 0.72 ? tierH * (0.18 + Math.random() * 0.30)
+                     :               tierH * (0.50 + Math.random() * 0.36);
+      const angWidth = baseStep * (0.38 + Math.random() * 0.40);
+      drips.push({ angle, length: len, width: angWidth });
+    }
 
-    // Drips: flat 2D shapes extruded radially outward, lying against the cake wall
-    // rotation.y = angle makes local +Z point radially outward (sin(a),0,cos(a))
-    // so the extrusion sits ON the surface rather than floating as a separate tube
-    const dripCount = Math.round(13 + radius * 13);
-    for (let i = 0; i < dripCount; i++) {
-      const baseAngle = (Math.PI * 2 / dripCount) * i;
-      const angle = baseAngle + (Math.random() - 0.5) * (Math.PI * 2 / dripCount * 0.6);
+    // ── depth profile ─────────────────────────────────────────────────────────
+    const rimH = tierH * 0.055;
 
-      const roll = Math.random();
-      let dripLen;
-      if      (roll < 0.28) dripLen = 0.04 + Math.random() * 0.08;  // short stubs
-      else if (roll < 0.76) dripLen = 0.12 + Math.random() * 0.28;  // medium
-      else                  dripLen = 0.38 + Math.random() * 0.42;  // long runners
+    function dripDepth(theta) {
+      let extra = 0;
+      for (const d of drips) {
+        let dθ = ((theta - d.angle) % (Math.PI * 2) + Math.PI * 3) % (Math.PI * 2) - Math.PI;
+        dθ = Math.abs(dθ);
+        if (dθ < d.width) {
+          const t = dθ / d.width;
+          extra = Math.max(extra, d.length * (1 + Math.cos(Math.PI * t)) * 0.5);
+        }
+      }
+      return rimH + extra;
+    }
 
-      const dripW = 0.022 + Math.random() * 0.018;
-      const halfW = dripW * 0.5;
+    // ── build cylindrical strip geometry ──────────────────────────────────────
+    const N_T      = 420;
+    const N_V      = 64;
+    const LIP_R    = 0.030;
+    const LIP_FRAC = 0.13;
 
-      // 2D outline: straight parallel sides, semicircle at the bottom tip
-      const shape = new THREE.Shape();
-      shape.moveTo(-halfW, 0);
-      shape.lineTo(halfW, 0);
-      shape.lineTo(halfW, -(dripLen - halfW));
-      shape.absarc(0, -(dripLen - halfW), halfW, 0, Math.PI, true);
-      shape.lineTo(-halfW, 0);
+    const nVerts = (N_T + 1) * (N_V + 1);
+    const posArr = new Float32Array(nVerts * 3);
+    const uvArr  = new Float32Array(nVerts * 2);
+    const idxArr = [];
 
-      const geo = new THREE.ExtrudeGeometry(shape, { depth: 0.016, bevelEnabled: false });
-      const mesh = new THREE.Mesh(geo, mat);
-      mesh.rotation.y = angle;
-      mesh.position.set(
-        Math.sin(angle) * radius,
-        topY,
-        Math.cos(angle) * radius
+    let pi = 0, ui = 0;
+    for (let j = 0; j <= N_V; j++) {
+      const v = j / N_V;
+      for (let i = 0; i <= N_T; i++) {
+        const theta = (Math.PI * 2 * i) / N_T;
+        const depth = dripDepth(theta);
+        const y     = topY - v * depth;
+        let r       = radius;
+        if (v < LIP_FRAC) {
+          const lv = v / LIP_FRAC;
+          r += LIP_R * Math.sin(Math.PI * lv);
+        }
+        posArr[pi++] = Math.sin(theta) * r;
+        posArr[pi++] = y;
+        posArr[pi++] = Math.cos(theta) * r;
+        uvArr[ui++]  = i / N_T;
+        uvArr[ui++]  = v;
+      }
+    }
+
+    for (let j = 0; j < N_V; j++) {
+      for (let i = 0; i < N_T; i++) {
+        const a = j * (N_T + 1) + i;
+        const b = a + 1;
+        const c = (j + 1) * (N_T + 1) + i;
+        const d = c + 1;
+        idxArr.push(a, c, b, b, c, d);
+      }
+    }
+
+    const stripGeo = new THREE.BufferGeometry();
+    stripGeo.setAttribute('position', new THREE.BufferAttribute(posArr, 3));
+    stripGeo.setAttribute('uv',       new THREE.BufferAttribute(uvArr,  2));
+    stripGeo.setIndex(idxArr);
+    stripGeo.computeVertexNormals();
+    cakeGroup.add(new THREE.Mesh(stripGeo, mat));
+
+    // ── flat top disk ──────────────────────────────────────────────────────────
+    const disk = new THREE.Mesh(new THREE.CircleGeometry(radius, 256), mat);
+    disk.rotation.x = -Math.PI / 2;
+    disk.position.y = topY + 0.001;
+    disk.renderOrder = 2;
+    cakeGroup.add(disk);
+
+    // ── drip tip caps ──────────────────────────────────────────────────────────
+    for (const d of drips) {
+      const tipR = Math.min(radius * Math.sin(d.width * 0.48) * 0.72, d.length * 0.22, 0.072);
+      if (tipR < 0.004) continue;
+      const capGeo = new THREE.SphereGeometry(tipR, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.62);
+      const cap    = new THREE.Mesh(capGeo, mat);
+      cap.rotation.x = Math.PI;
+      cap.position.set(
+        Math.sin(d.angle) * radius,
+        topY - (rimH + d.length) + tipR * 0.15,
+        Math.cos(d.angle) * radius
       );
-      cakeGroup.add(mesh);
+      cakeGroup.add(cap);
     }
   }
 
