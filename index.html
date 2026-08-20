@@ -529,13 +529,12 @@ if (!root.dataset.ready) {
     const col   = hexToThreeColor(dripColor);
     const tierH = topY - bottomY;
 
-    // Realistic chocolate ganache — glossy but not mirror-like
     const mat = new THREE.MeshPhysicalMaterial({
       color:              col,
-      roughness:          0.16,
+      roughness:          0.12,
       metalness:          0.0,
-      clearcoat:          0.55,
-      clearcoatRoughness: 0.14,
+      clearcoat:          0.65,
+      clearcoatRoughness: 0.10,
     });
 
     // ── Deterministic seeded RNG ─────────────────────────────────────────────
@@ -592,77 +591,67 @@ if (!root.dataset.ready) {
     const DRIP_Y0  = topY - RIM_TUBE * 0.38;
     const MAX_LEN  = (topY - RIM_TUBE * 0.38) - bottomY - radius * 0.01;
 
+    // Radial depth of ganache ribbon (thin — like real poured chocolate)
+    const DEPTH = radius * 0.022;
+    const BEVEL = DEPTH * 0.36;
+
     for (const angle of angles) {
-      // ── Length — five bands, no obvious repeating pattern ──
+      // ── Length — five bands ──
       const r1 = rng(), r2 = rng();
       let len =
-          r1 < 0.10 ? tierH * (0.04 + r2 * 0.05)   // stub
-        : r1 < 0.28 ? tierH * (0.10 + r2 * 0.13)   // short
-        : r1 < 0.63 ? tierH * (0.24 + r2 * 0.25)   // medium
-        : r1 < 0.86 ? tierH * (0.50 + r2 * 0.26)   // long
-        :             tierH * (0.76 + r2 * 0.17);   // very long
+          r1 < 0.10 ? tierH * (0.04 + r2 * 0.05)
+        : r1 < 0.28 ? tierH * (0.10 + r2 * 0.13)
+        : r1 < 0.63 ? tierH * (0.24 + r2 * 0.25)
+        : r1 < 0.86 ? tierH * (0.50 + r2 * 0.26)
+        :             tierH * (0.76 + r2 * 0.17);
       len = Math.min(len, MAX_LEN);
 
-      // ── Width — varies per drip, all dims scale with radius ──
-      const wm    = 0.78 + rng() * 0.72;           // width multiplier
-      const baseW = radius * 0.0132 * wm;          // body half-width
-      const neckW = baseW * (1.38 + rng() * 0.32); // wider at the rim junction
-      const bulbW = baseW * (1.16 + rng() * 0.26); // droplet tip
+      // ── Width — tangential half-widths ──
+      const wm     = 0.78 + rng() * 0.72;
+      const topHW  = radius * 0.038 * wm;          // wider at crown (merges with rim)
+      const botHW  = topHW * (0.75 + rng() * 0.15); // slight taper toward tip
+      const tipR   = botHW * (0.95 + rng() * 0.20); // rounded tip radius
+      const k      = 0.5523 * tipR;                  // Bezier quarter-circle constant
 
-      // ── LatheGeometry profile ────────────────────────────────────────────
-      // Points are (half-width, y-from-drip-top).  The profile traces:
-      //   splay at crown → neck peak → smooth narrowing → parallel body
-      //   → gentle bulge into teardrop → rounded tip.
-      const pts = [];
-      const N   = 28;
-      for (let j = 0; j <= N; j++) {
-        const t = j / N;
-        let w;
-
-        if (t < 0.07) {
-          // Crown: ramps from partial neckW up to full neckW
-          w = neckW * (0.68 + (t / 0.07) * 0.32);
-        } else if (t < 0.22) {
-          // Neck → body: smoothstep so there's no crease
-          const s  = (t - 0.07) / 0.15;
-          const ss = s * s * (3 - 2 * s);
-          w = neckW + (baseW - neckW) * ss;
-        } else if (t < 0.78) {
-          // Body: nearly parallel with a tiny organic micro-ripple
-          const s     = (t - 0.22) / 0.56;
-          const micro = Math.sin(t * 19.3 + angle * 5.7) * baseW * 0.028;
-          w = baseW * (1.0 - s * 0.04) + micro;
-        } else if (t < 0.89) {
-          // Swell into bulb tip
-          const s  = (t - 0.78) / 0.11;
-          const ss = s * s * (3 - 2 * s);
-          w = baseW * 0.97 + (bulbW - baseW * 0.97) * ss;
-        } else {
-          // Round off to a point
-          const s = (t - 0.89) / 0.11;
-          w = bulbW * (1 - s) * Math.sqrt(Math.max(0, 1 - s * 0.55));
-        }
-
-        pts.push(new THREE.Vector2(Math.max(0.0004, w), -len * t));
-      }
-
-      const geo  = new THREE.LatheGeometry(pts, 14);
-      const mesh = new THREE.Mesh(geo, mat);
-
-      // ── Orientation ──────────────────────────────────────────────────────
-      // rotation.y = angle  →  local +Z becomes radially outward,
-      //                         local +X becomes tangential.
-      // scale.z = 0.50       →  compress in the radial direction so the drip
-      //                         lies against the cake surface instead of
-      //                         protruding as a full 3D blob.
-      mesh.rotation.y = angle;
-      mesh.scale.z    = 0.50;
-
-      mesh.position.set(
-        Math.sin(angle) * radius,
-        DRIP_Y0,
-        Math.cos(angle) * radius
+      // ── 2-D drip silhouette (XY plane, Y downward) ──────────────────────
+      // X = tangential direction, Y = vertical (negative = downward).
+      // After mesh.rotation.y = angle, ExtrudeGeometry's +Z = radially outward.
+      const shape = new THREE.Shape();
+      shape.moveTo(-topHW, 0);
+      shape.lineTo( topHW, 0);
+      shape.lineTo( botHW, -(len - tipR));
+      // Right rounded tip (clockwise quarter-circle via cubic bezier)
+      shape.bezierCurveTo(
+         botHW, -(len - tipR + k),
+         k,     -len,
+         0,     -len
       );
+      // Left rounded tip
+      shape.bezierCurveTo(
+        -k,     -len,
+        -botHW, -(len - tipR + k),
+        -botHW, -(len - tipR)
+      );
+      shape.lineTo(-topHW, 0);
+
+      const geo  = new THREE.ExtrudeGeometry(shape, {
+        depth:          DEPTH,
+        bevelEnabled:   true,
+        bevelThickness: BEVEL,
+        bevelSize:      BEVEL,
+        bevelSegments:  3,
+      });
+
+      const mesh = new THREE.Mesh(geo, mat);
+      // rotation.y = angle → local +Z = radially outward
+      mesh.rotation.y = angle;
+      mesh.position.set(
+        Math.sin(angle) * (radius - DEPTH * 0.05),
+        DRIP_Y0,
+        Math.cos(angle) * (radius - DEPTH * 0.05)
+      );
+      mesh.castShadow    = true;
+      mesh.receiveShadow = true;
       cakeGroup.add(mesh);
     }
   }
