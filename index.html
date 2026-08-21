@@ -571,7 +571,7 @@ if (!root.dataset.ready) {
         : roll < 0.63 ? tierH * (0.30 + rng() * 0.28)
         : roll < 0.86 ? tierH * (0.56 + rng() * 0.26)
         :               tierH * (0.80 + rng() * 0.16);
-      const angWidth = baseStep * (0.14 + rng() * 0.14);
+      const angWidth = baseStep * (0.28 + rng() * 0.24);
       drips.push({ angle: cursor, length: Math.min(len, tierH * 0.94), width: angWidth });
       const g = rng();
       cursor += g < 0.14
@@ -581,10 +581,10 @@ if (!root.dataset.ready) {
         : baseStep * (1.58 + rng() * 1.02);
     }
 
-    // ── Depth function — raised-cosine kernels, C¹ continuous ────────────────
-    // Each drip contributes a smooth bump. Adjacent columns with very different
-    // depths produce the natural U-shaped valleys between drips.
-    const rimH      = tierH * 0.13;
+    // ── Depth function — flat-top kernel ────────────────────────────────────
+    // Full depth across the drip body; smooth shoulder only at the outer 22%.
+    // This gives parallel-sided drips instead of V-shapes.
+    const rimH      = tierH * 0.12;
     const MAX_DEPTH = tierH * 0.96;
 
     function dripDepth(theta) {
@@ -593,8 +593,15 @@ if (!root.dataset.ready) {
         let dt = ((theta - d.angle) % (Math.PI * 2) + Math.PI * 3) % (Math.PI * 2) - Math.PI;
         dt = Math.abs(dt);
         if (dt < d.width) {
-          const t = dt / d.width;
-          extra = Math.max(extra, d.length * (1 + Math.cos(Math.PI * t)) * 0.5);
+          const t = dt / d.width;          // 0 at centre, 1 at edge
+          let factor;
+          if (t < 0.78) {
+            factor = 1.0;                  // flat-topped body — parallel sides
+          } else {
+            const s = (t - 0.78) / 0.22;  // 0→1 across the shoulder zone
+            factor = 1 - s * s * (3 - 2 * s); // smoothstep to 0
+          }
+          extra = Math.max(extra, d.length * factor);
         }
       }
       return Math.min(rimH + extra, MAX_DEPTH);
