@@ -187,6 +187,27 @@ body{margin:0;padding:18px;background:#fff;color:#222;font-family:Arial,Helvetic
         <button id="btnCandles" class="dec-btn" type="button">&#128305; Candles</button>
         <button id="btnPearls" class="dec-btn" type="button">&#9898; Pearls</button>
         <button id="btnRibbon" class="dec-btn" type="button">&#127872; Ribbon</button>
+        <button id="btnPiping" class="dec-btn" type="button" style="grid-column:1/-1">&#127845; Piping</button>
+      </div>
+
+      <div id="pipingRow" style="display:none" class="subsection">
+        <div class="sub-label">Style</div>
+        <div class="dec-grid" style="grid-template-columns:1fr 1fr 1fr;gap:5px;margin-bottom:8px">
+          <button id="pipingRosettes" class="dec-btn active" type="button" style="font-size:10px">Rosettes</button>
+          <button id="pipingShells"   class="dec-btn" type="button" style="font-size:10px">Shells</button>
+          <button id="pipingRope"     class="dec-btn" type="button" style="font-size:10px">Rope</button>
+        </div>
+        <div class="sub-label">Colour</div>
+        <div class="mini-swatches">
+          <button class="mini-swatch active" data-pipingcolor="#f1e7d8" style="background:#f1e7d8;border-color:#bbb" type="button" title="Ivory"></button>
+          <button class="mini-swatch" data-pipingcolor="#f8f8f6" style="background:#f8f8f6;border-color:#ccc" type="button" title="White"></button>
+          <button class="mini-swatch" data-pipingcolor="#efb8c5" style="background:#efb8c5" type="button" title="Blush"></button>
+          <button class="mini-swatch" data-pipingcolor="#b8d0bc" style="background:#b8d0bc" type="button" title="Sage"></button>
+          <button class="mini-swatch" data-pipingcolor="#b0c8e8" style="background:#b0c8e8" type="button" title="Blue"></button>
+          <button class="mini-swatch" data-pipingcolor="#d4af37" style="background:#d4af37" type="button" title="Gold"></button>
+          <button class="mini-swatch" data-pipingcolor="#2a0e00" style="background:#2a0e00" type="button" title="Chocolate"></button>
+          <input id="pipingCustomColor" type="color" value="#f1e7d8" class="h-6 w-6 rounded-full border-2 p-0 cursor-pointer" style="border-color:rgba(100,100,100,.2)">
+        </div>
       </div>
 
       <div id="candleCountRow" style="display:none" class="candle-row">
@@ -318,6 +339,9 @@ if (!root.dataset.ready) {
   let pearlColor = '#f5f5f0';
   let ribbonEnabled = false;
   let ribbonColor = '#e8a0c0';
+  let pipingEnabled = false;
+  let pipingStyle = 'rosettes';
+  let pipingColor = '#f1e7d8';
 
   // Scene setup
   const scene = new THREE.Scene();
@@ -806,6 +830,101 @@ if (!root.dataset.ready) {
     cakeGroup.add(mesh);
   }
 
+  // Piping
+  function buildPiping(topY, bottomY, radius) {
+    const [pr, pg, pb] = hexToRgb(pipingColor);
+    const mat = new THREE.MeshPhysicalMaterial({
+      color: new THREE.Color(pr / 255, pg / 255, pb / 255),
+      roughness: 0.68,
+      metalness: 0.0,
+      clearcoat: 0.22,
+      clearcoatRoughness: 0.5,
+    });
+
+    if (pipingStyle === 'rosettes') {
+      // Each rosette: tube geometry along an inward logarithmic spiral, placed on top surface
+      class RosetteCurve extends THREE.Curve {
+        constructor(ox, oz, oy, r0) { super(); this.ox = ox; this.oz = oz; this.oy = oy; this.r0 = r0; }
+        getPoint(t, v = new THREE.Vector3()) {
+          const a  = t * Math.PI * 2 * 2.6;          // 2.6 full turns
+          const r  = this.r0 * Math.pow(1 - t, 0.62); // shrink inward
+          const y  = this.oy + t * this.r0 * 0.42;   // slight rise to centre
+          return v.set(this.ox + Math.cos(a) * r, y, this.oz + Math.sin(a) * r);
+        }
+      }
+      const rR = Math.min(0.092, radius * 0.10); // rosette footprint
+      const tR = rR * 0.30;                       // tube radius
+      const ringR = radius * 0.68;
+      const count = Math.max(4, Math.floor((2 * Math.PI * ringR) / (rR * 2.55)));
+
+      const place = (cx, cz) => {
+        const curve = new RosetteCurve(cx, cz, topY + tR * 0.7, rR);
+        const geo   = new THREE.TubeGeometry(curve, 72, tR, 8, false);
+        const mesh  = new THREE.Mesh(geo, mat);
+        mesh.castShadow = true;
+        cakeGroup.add(mesh);
+        // tip sphere at centre point of spiral
+        const tipGeo = new THREE.SphereGeometry(tR * 1.15, 8, 8);
+        const tip = new THREE.Mesh(tipGeo, mat);
+        tip.position.set(cx, topY + rR * 0.42 + tR, cz);
+        cakeGroup.add(tip);
+      };
+
+      for (let i = 0; i < count; i++) {
+        const a = (i / count) * Math.PI * 2;
+        place(Math.sin(a) * ringR, Math.cos(a) * ringR);
+      }
+      if (radius > 0.55) place(0, 0); // centre rosette on larger tiers
+    }
+
+    else if (pipingStyle === 'shells') {
+      // Shell border: caterpillar of shrinking spheres along a parabolic arc, around the base
+      const shellLen = Math.min(0.14, radius * 0.11);
+      const spacing  = shellLen * 2.35;
+      const count    = Math.floor((2 * Math.PI * radius) / spacing);
+
+      for (let i = 0; i < count; i++) {
+        const a = (i / count) * Math.PI * 2;
+        const nx = Math.sin(a), nz = Math.cos(a);           // outward normal
+        const tx = Math.cos(a), tz = -Math.sin(a);           // tangent
+        const STEPS = 11;
+        for (let j = 0; j < STEPS; j++) {
+          const t  = j / (STEPS - 1);
+          const sr = shellLen * 0.26 * (1 - t * 0.78);      // shrinking sphere radius
+          const along = (t - 0.5) * shellLen;               // position along tangent
+          const height = shellLen * 0.45 * Math.sin(t * Math.PI); // arc
+          const radOut = radius - sr * 0.35;
+          const x = nx * radOut + tx * along;
+          const z = nz * radOut + tz * along;
+          const y = bottomY + sr + height;
+          const geo  = new THREE.SphereGeometry(sr, 7, 6);
+          const mesh = new THREE.Mesh(geo, mat);
+          mesh.position.set(x, y, z);
+          mesh.castShadow = true;
+          cakeGroup.add(mesh);
+        }
+      }
+    }
+
+    else if (pipingStyle === 'rope') {
+      // Rope border: sinusoidal helix that runs around the top edge
+      const twists = Math.max(12, Math.round(2 * Math.PI * radius * 6));
+      class RopeCurve extends THREE.Curve {
+        constructor(r, y, n) { super(); this.r = r; this.y = y; this.n = n; }
+        getPoint(t, v = new THREE.Vector3()) {
+          const a = t * Math.PI * 2;
+          const bob = Math.sin(t * Math.PI * 2 * this.n) * 0.022;
+          return v.set(Math.sin(a) * this.r, this.y + bob, Math.cos(a) * this.r);
+        }
+      }
+      const curve = new RopeCurve(radius + 0.018, topY + 0.032, twists);
+      const geo   = new THREE.TubeGeometry(curve, twists * 10, 0.032, 8, true);
+      const mesh  = new THREE.Mesh(geo, mat);
+      mesh.castShadow = true;
+      cakeGroup.add(mesh);
+    }
+  }
+
   // Scene clear and rebuild
   function clearCake() {
     tierMeshes = [];
@@ -883,6 +1002,7 @@ if (!root.dataset.ready) {
       if (dripEnabled) buildDrips(tier.radius, tier.top, tier.bottom);
       if (pearlsEnabled) buildPearls(tier.bottom, tier.radius);
       if (ribbonEnabled) buildRibbon(tier.bottom, tier.radius);
+      if (pipingEnabled) buildPiping(tier.top, tier.bottom, tier.radius);
     });
 
     // Top-tier-only decorations
@@ -1083,6 +1203,34 @@ if (!root.dataset.ready) {
     });
   });
   $('ribbonCustomColor').addEventListener('input', e => { ribbonColor = e.target.value; rebuild(); });
+
+  // Piping
+  $('btnPiping').addEventListener('click', () => {
+    pipingEnabled = !pipingEnabled;
+    $('btnPiping').classList.toggle('active', pipingEnabled);
+    $('pipingRow').style.display = pipingEnabled ? 'block' : 'none';
+    rebuild();
+  });
+  function setPipingStyle(s) {
+    pipingStyle = s;
+    ['rosettes', 'shells', 'rope'].forEach(k => {
+      const el = $('piping' + k.charAt(0).toUpperCase() + k.slice(1));
+      if (el) el.classList.toggle('active', k === s);
+    });
+    rebuild();
+  }
+  $('pipingRosettes').addEventListener('click', () => setPipingStyle('rosettes'));
+  $('pipingShells').addEventListener('click', () => setPipingStyle('shells'));
+  $('pipingRope').addEventListener('click', () => setPipingStyle('rope'));
+  root.querySelectorAll('[data-pipingcolor]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      pipingColor = btn.dataset.pipingcolor;
+      $('pipingCustomColor').value = pipingColor;
+      root.querySelectorAll('[data-pipingcolor]').forEach(b => b.classList.toggle('active', b === btn));
+      rebuild();
+    });
+  });
+  $('pipingCustomColor').addEventListener('input', e => { pipingColor = e.target.value; rebuild(); });
 
   boardChk.addEventListener('change', rebuild);
 
