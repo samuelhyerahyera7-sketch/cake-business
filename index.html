@@ -529,17 +529,16 @@ if (!root.dataset.ready) {
     const col   = hexToThreeColor(dripColor);
     const tierH = topY - bottomY;
 
+    // Very glossy poured-chocolate look
     const mat = new THREE.MeshPhysicalMaterial({
       color:              col,
-      roughness:          0.12,
+      roughness:          0.05,
       metalness:          0.0,
-      clearcoat:          0.65,
-      clearcoatRoughness: 0.10,
+      clearcoat:          1.0,
+      clearcoatRoughness: 0.04,
     });
 
-    // ── Deterministic seeded RNG ─────────────────────────────────────────────
-    // Seeded from tier geometry so drips are stable across re-renders but each
-    // tier gets its own unique layout.
+    // Seeded RNG — stable per tier, unique per tier
     let _s = ((Math.round(radius * 997) * 7919) ^ (Math.round(topY * 883) * 6271)) | 0;
     _s = _s || 0xCAFE;
     function rng() {
@@ -547,106 +546,136 @@ if (!root.dataset.ready) {
       return (_s >>> 0) / 0x100000000;
     }
 
-    // ── 1. Top cap ───────────────────────────────────────────────────────────
-    // Slightly larger than cake radius so it covers the buttercream edge.
-    // Thin but tall enough to be visible as a chocolate layer from the side.
-    const CAP_H  = Math.max(0.016, radius * 0.020);
-    const CAP_R  = radius + radius * 0.007;
-    const capGeo = new THREE.CylinderGeometry(CAP_R, CAP_R, CAP_H, 128, 1);
-    const capM   = new THREE.Mesh(capGeo, mat);
-    capM.position.y = topY + CAP_H * 0.5 + 0.0005;
-    capM.renderOrder = 1;
+    // ── Top flat cap ─────────────────────────────────────────────────────────
+    const CAP_H = Math.max(0.016, radius * 0.022);
+    const CAP_R = radius + radius * 0.005;
+    const capM  = new THREE.Mesh(
+      new THREE.CylinderGeometry(CAP_R, CAP_R, CAP_H, 128, 1),
+      mat
+    );
+    capM.position.y = topY + CAP_H * 0.5;
+    capM.castShadow = true;
     cakeGroup.add(capM);
 
-    // ── 2. Edge strip — flat vertical band at the cake rim ──────────────────
-    // A thin cylinder strip at the outer edge so the ganache has a clean
-    // sharp lip rather than a rounded torus bulge.
-    const EDGE_H   = CAP_H * 1.6;
-    const edgeGeo  = new THREE.CylinderGeometry(CAP_R, CAP_R, EDGE_H, 128, 1, true);
-    const edgeM    = new THREE.Mesh(edgeGeo, mat);
-    edgeM.position.y = topY + CAP_H * 0.5 - EDGE_H * 0.5 + 0.0005;
-    cakeGroup.add(edgeM);
-
-    // ── 3. Individual drips ──────────────────────────────────────────────────
-    const RIM_TUBE  = EDGE_H * 0.5; // used only for DRIP_Y0/MAX_LEN offsets
-    const BASE_STEP = (Math.PI * 2) / Math.round(radius * 17 + 15);
-    const angles    = [];
-    let cursor      = rng() * BASE_STEP;
+    // ── Drip layout ───────────────────────────────────────────────────────────
+    // Place drips around the circumference with irregular spacing.
+    const NUM_DRIPS = Math.round(radius * 15 + 12);
+    const baseStep  = (Math.PI * 2) / NUM_DRIPS;
+    const drips     = [];
+    let cursor      = rng() * baseStep;
     while (cursor < Math.PI * 2) {
-      angles.push(cursor);
+      const roll = rng();
+      const len  =
+          roll < 0.10 ? tierH * (0.05 + rng() * 0.06)
+        : roll < 0.28 ? tierH * (0.14 + rng() * 0.16)
+        : roll < 0.63 ? tierH * (0.30 + rng() * 0.28)
+        : roll < 0.86 ? tierH * (0.56 + rng() * 0.26)
+        :               tierH * (0.80 + rng() * 0.16);
+      const angWidth = baseStep * (0.42 + rng() * 0.46);
+      drips.push({ angle: cursor, length: Math.min(len, tierH * 0.94), width: angWidth });
       const g = rng();
       cursor += g < 0.14
-        ? BASE_STEP * (0.32 + rng() * 0.26)
+        ? baseStep * (0.34 + rng() * 0.26)
         : g < 0.86
-        ? BASE_STEP * (0.72 + rng() * 0.58)
-        : BASE_STEP * (1.55 + rng() * 1.05);
+        ? baseStep * (0.74 + rng() * 0.56)
+        : baseStep * (1.58 + rng() * 1.02);
     }
 
-    const DRIP_Y0  = topY - RIM_TUBE * 0.4;
-    const MAX_LEN  = DRIP_Y0 - bottomY - radius * 0.01;
+    // ── Depth function — raised-cosine kernels, C¹ continuous ────────────────
+    // Each drip contributes a smooth bump. Adjacent columns with very different
+    // depths produce the natural U-shaped valleys between drips.
+    const rimH      = tierH * 0.048;
+    const MAX_DEPTH = tierH * 0.96;
 
-    // Radial depth of ganache ribbon — keep thin so it reads as poured, not extruded
-    const DEPTH = radius * 0.011;
+    function dripDepth(theta) {
+      let extra = 0;
+      for (const d of drips) {
+        let dt = ((theta - d.angle) % (Math.PI * 2) + Math.PI * 3) % (Math.PI * 2) - Math.PI;
+        dt = Math.abs(dt);
+        if (dt < d.width) {
+          const t = dt / d.width;
+          extra = Math.max(extra, d.length * (1 + Math.cos(Math.PI * t)) * 0.5);
+        }
+      }
+      return Math.min(rimH + extra, MAX_DEPTH);
+    }
 
-    for (const angle of angles) {
-      // ── Length — five bands ──
-      const r1 = rng(), r2 = rng();
-      let len =
-          r1 < 0.10 ? tierH * (0.04 + r2 * 0.05)
-        : r1 < 0.28 ? tierH * (0.10 + r2 * 0.13)
-        : r1 < 0.63 ? tierH * (0.24 + r2 * 0.25)
-        : r1 < 0.86 ? tierH * (0.50 + r2 * 0.26)
-        :             tierH * (0.76 + r2 * 0.17);
-      len = Math.min(len, MAX_LEN);
+    // ── Parametric cylindrical mesh ───────────────────────────────────────────
+    // One seamless surface: top row is a flat circle edge, each column
+    // stretches down by dripDepth(θ). Columns between drips are short → valleys.
+    // A small lip bulge in the top LIP_FRAC of v makes the overflow look natural.
+    const N_T      = 512;   // angular resolution
+    const N_V      = 80;    // vertical resolution
+    const LIP_R    = radius * 0.030; // max radial overflow bulge
+    const LIP_FRAC = 0.11;           // fraction of v used for lip
 
-      // ── Width — tangential half-widths ──
-      const wm     = 0.55 + rng() * 0.55;
-      const topHW  = radius * 0.026 * wm;          // narrower — real drips are quite thin
-      const botHW  = topHW * (0.78 + rng() * 0.14); // slight taper toward tip
-      const tipR   = botHW * (0.95 + rng() * 0.20); // rounded tip radius
-      const k      = 0.5523 * tipR;                  // Bezier quarter-circle constant
+    const nVerts = (N_T + 1) * (N_V + 1);
+    const posArr = new Float32Array(nVerts * 3);
+    const uvArr  = new Float32Array(nVerts * 2);
+    const idxArr = [];
 
-      // ── 2-D drip silhouette (XY plane, Y downward) ──────────────────────
-      // X = tangential direction, Y = vertical (negative = downward).
-      // After mesh.rotation.y = angle, ExtrudeGeometry's +Z = radially outward.
-      const shape = new THREE.Shape();
-      shape.moveTo(-topHW, 0);
-      shape.lineTo( topHW, 0);
-      shape.lineTo( botHW, -(len - tipR));
-      // Right rounded tip (clockwise quarter-circle via cubic bezier)
-      shape.bezierCurveTo(
-         botHW, -(len - tipR + k),
-         k,     -len,
-         0,     -len
+    let pi = 0, ui = 0;
+    for (let j = 0; j <= N_V; j++) {
+      const v = j / N_V;
+      for (let i = 0; i <= N_T; i++) {
+        const theta = (Math.PI * 2 * i) / N_T;
+        const depth = dripDepth(theta);
+        const y     = topY - v * depth;
+
+        let r = CAP_R;
+        if (v < LIP_FRAC) {
+          const lv = v / LIP_FRAC;
+          r += LIP_R * Math.sin(Math.PI * lv);
+        }
+
+        posArr[pi++] = Math.sin(theta) * r;
+        posArr[pi++] = y;
+        posArr[pi++] = Math.cos(theta) * r;
+        uvArr[ui++]  = i / N_T;
+        uvArr[ui++]  = v;
+      }
+    }
+
+    for (let j = 0; j < N_V; j++) {
+      for (let i = 0; i < N_T; i++) {
+        const a = j * (N_T + 1) + i;
+        const b = a + 1;
+        const c = (j + 1) * (N_T + 1) + i;
+        const d = c + 1;
+        idxArr.push(a, c, b,  b, c, d);
+      }
+    }
+
+    const stripGeo = new THREE.BufferGeometry();
+    stripGeo.setAttribute('position', new THREE.BufferAttribute(posArr, 3));
+    stripGeo.setAttribute('uv',       new THREE.BufferAttribute(uvArr,  2));
+    stripGeo.setIndex(idxArr);
+    stripGeo.computeVertexNormals();
+
+    const stripM = new THREE.Mesh(stripGeo, mat);
+    stripM.castShadow    = true;
+    stripM.receiveShadow = true;
+    cakeGroup.add(stripM);
+
+    // ── Drip tip caps — partial sphere seals the open bottom of each drip ────
+    for (const d of drips) {
+      const tipR = Math.min(
+        radius * Math.sin(d.width * 0.46) * 0.60,
+        d.length * 0.18,
+        0.058
       );
-      // Left rounded tip
-      shape.bezierCurveTo(
-        -k,     -len,
-        -botHW, -(len - tipR + k),
-        -botHW, -(len - tipR)
-      );
-      shape.lineTo(-topHW, 0);
+      if (tipR < 0.003) continue;
 
-      const BEVEL = DEPTH * 0.28;
-      const geo  = new THREE.ExtrudeGeometry(shape, {
-        depth:          DEPTH,
-        bevelEnabled:   true,
-        bevelThickness: BEVEL,
-        bevelSize:      BEVEL,
-        bevelSegments:  2,
-      });
-
-      const mesh = new THREE.Mesh(geo, mat);
-      // rotation.y = angle → local +Z = radially outward
-      mesh.rotation.y = angle;
-      mesh.position.set(
-        Math.sin(angle) * (radius - DEPTH * 0.05),
-        DRIP_Y0,
-        Math.cos(angle) * (radius - DEPTH * 0.05)
+      const capGeo2 = new THREE.SphereGeometry(tipR, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.60);
+      const cap2    = new THREE.Mesh(capGeo2, mat);
+      cap2.rotation.x = Math.PI;
+      cap2.position.set(
+        Math.sin(d.angle) * CAP_R,
+        topY - (rimH + d.length) + tipR * 0.10,
+        Math.cos(d.angle) * CAP_R
       );
-      mesh.castShadow    = true;
-      mesh.receiveShadow = true;
-      cakeGroup.add(mesh);
+      cap2.castShadow = true;
+      cakeGroup.add(cap2);
     }
   }
 
