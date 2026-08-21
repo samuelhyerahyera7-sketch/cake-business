@@ -835,91 +835,149 @@ if (!root.dataset.ready) {
     const [pr, pg, pb] = hexToRgb(pipingColor);
     const mat = new THREE.MeshPhysicalMaterial({
       color: new THREE.Color(pr / 255, pg / 255, pb / 255),
-      roughness: 0.68,
-      metalness: 0.0,
-      clearcoat: 0.22,
-      clearcoatRoughness: 0.5,
+      roughness: 0.60, metalness: 0.0,
+      clearcoat: 0.20, clearcoatRoughness: 0.42,
     });
 
-    if (pipingStyle === 'rosettes') {
-      // Each rosette: tube geometry along an inward logarithmic spiral, placed on top surface
-      class RosetteCurve extends THREE.Curve {
-        constructor(ox, oz, oy, r0) { super(); this.ox = ox; this.oz = oz; this.oy = oy; this.r0 = r0; }
-        getPoint(t, v = new THREE.Vector3()) {
-          const a  = t * Math.PI * 2 * 2.6;          // 2.6 full turns
-          const r  = this.r0 * Math.pow(1 - t, 0.62); // shrink inward
-          const y  = this.oy + t * this.r0 * 0.42;   // slight rise to centre
-          return v.set(this.ox + Math.cos(a) * r, y, this.oz + Math.sin(a) * r);
+    // ── Star-cross-section tube ──────────────────────────────────────────────
+    // Builds a BufferGeometry tube where the cross-section is a star shape
+    // (alternating outer/inner radii) producing the ridged look of a star tip.
+    // taperFn(t)→[0,1] scales the tube radius along its length.
+    // twistPerSeg rotates the star frame at each segment (rope effect).
+    function starTubeGeo(curve, segs, starPts, outerR, innerR, taperFn, twistPerSeg) {
+      const SIDES = starPts * 2;       // vertices around one ring
+      const VPR   = SIDES + 1;        // +1 to close the ring
+      const frames = curve.computeFrenetFrames(segs, false);
+      const pos = [], uvs = [], idx = [];
+
+      for (let i = 0; i <= segs; i++) {
+        const t  = i / segs;
+        const p  = curve.getPoint(t);
+        const N  = frames.normals[i], B = frames.binormals[i];
+        const sc = taperFn ? taperFn(t) : 1;
+        const tw = twistPerSeg ? twistPerSeg * i : 0;
+        const cT = Math.cos(tw), sT = Math.sin(tw);
+        // rotate frame by twist angle
+        const Nx = N.x*cT + B.x*sT, Ny = N.y*cT + B.y*sT, Nz = N.z*cT + B.z*sT;
+        const Bx =-N.x*sT + B.x*cT, By =-N.y*sT + B.y*cT, Bz =-N.z*sT + B.z*cT;
+
+        for (let j = 0; j <= SIDES; j++) {
+          const a = (j / SIDES) * Math.PI * 2;
+          const r = (j % 2 === 0 ? outerR : innerR) * sc;
+          const cx = Math.cos(a) * r, cy = Math.sin(a) * r;
+          pos.push(p.x + cx*Nx + cy*Bx, p.y + cx*Ny + cy*By, p.z + cx*Nz + cy*Bz);
+          uvs.push(j / SIDES, t);
         }
       }
-      const rR = Math.min(0.092, radius * 0.10); // rosette footprint
-      const tR = rR * 0.30;                       // tube radius
-      const ringR = radius * 0.68;
-      const count = Math.max(4, Math.floor((2 * Math.PI * ringR) / (rR * 2.55)));
+      for (let i = 0; i < segs; i++) {
+        for (let j = 0; j < SIDES; j++) {
+          const a = i*VPR+j, b = a+1, c = (i+1)*VPR+j, d = c+1;
+          idx.push(a,c,b, b,c,d);
+        }
+      }
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+      geo.setAttribute('uv',       new THREE.Float32BufferAttribute(uvs, 2));
+      geo.setIndex(idx);
+      geo.computeVertexNormals();
+      return geo;
+    }
 
-      const place = (cx, cz) => {
-        const curve = new RosetteCurve(cx, cz, topY + tR * 0.7, rR);
-        const geo   = new THREE.TubeGeometry(curve, 72, tR, 8, false);
-        const mesh  = new THREE.Mesh(geo, mat);
+    // ── Rosettes ──────────────────────────────────────────────────────────────
+    if (pipingStyle === 'rosettes') {
+      // 8-point star tip spirals inward: the ridges instantly read as real piped icing
+      class RosetteCurve extends THREE.Curve {
+        constructor(ox, oz, oy, r0) { super(); this.ox=ox; this.oz=oz; this.oy=oy; this.r0=r0; }
+        getPoint(t, v=new THREE.Vector3()) {
+          const a = t * Math.PI * 2 * 2.6;          // 2.6 inward turns
+          const r = this.r0 * Math.pow(1-t, 0.56);  // spiral inward
+          const y = this.oy + t * this.r0 * 0.58;   // rise to centre peak
+          return v.set(this.ox + Math.cos(a)*r, y, this.oz + Math.sin(a)*r);
+        }
+      }
+      const rR    = Math.min(0.095, radius * 0.10); // footprint radius
+      const oR    = rR * 0.28, iR = oR * 0.52;      // star outer/inner
+      const ringR = radius * 0.70;
+      const count = Math.max(4, Math.floor((2*Math.PI*ringR) / (rR*2.5)));
+
+      const place = (ox, oz) => {
+        const curve = new RosetteCurve(ox, oz, topY + oR*0.9, rR);
+        // taper: stays wide through most of spiral, thins slightly at the tip
+        const geo = starTubeGeo(curve, 96, 8, oR, iR, t => 0.5 + 0.5*Math.pow(1-t, 0.4));
+        const mesh = new THREE.Mesh(geo, mat);
         mesh.castShadow = true;
         cakeGroup.add(mesh);
-        // tip sphere at centre point of spiral
-        const tipGeo = new THREE.SphereGeometry(tR * 1.15, 8, 8);
-        const tip = new THREE.Mesh(tipGeo, mat);
-        tip.position.set(cx, topY + rR * 0.42 + tR, cz);
+        // star-shaped peak at spiral centre (the pulled-up tip)
+        const tip = new THREE.Mesh(new THREE.SphereGeometry(oR*0.80, 8, 8), mat);
+        tip.position.set(ox, topY + rR*0.58 + oR, oz);
         cakeGroup.add(tip);
       };
 
       for (let i = 0; i < count; i++) {
-        const a = (i / count) * Math.PI * 2;
-        place(Math.sin(a) * ringR, Math.cos(a) * ringR);
+        const a = (i/count)*Math.PI*2;
+        place(Math.sin(a)*ringR, Math.cos(a)*ringR);
       }
       if (radius > 0.55) place(0, 0); // centre rosette on larger tiers
     }
 
+    // ── Shell border ─────────────────────────────────────────────────────────
     else if (pipingStyle === 'shells') {
-      // Shell border: caterpillar of shrinking spheres along a parabolic arc, around the base
-      const shellLen = Math.min(0.14, radius * 0.11);
-      const spacing  = shellLen * 2.35;
-      const count    = Math.floor((2 * Math.PI * radius) / spacing);
+      // Variable-radius star tube along a forward arc: broad body tapering to a point
+      const shellLen = Math.min(0.155, radius * 0.115);
+      const maxR     = shellLen * 0.23;
+      const spacing  = shellLen * 1.72;
+      const count    = Math.floor((2*Math.PI*radius) / spacing);
+
+      class ShellCurve extends THREE.Curve {
+        constructor(ox, oz, oy, tx, tz) {
+          super(); this.ox=ox; this.oz=oz; this.oy=oy; this.tx=tx; this.tz=tz;
+        }
+        getPoint(t, v=new THREE.Vector3()) {
+          const along  = t * shellLen;
+          const height = shellLen * 0.50 * Math.sin(t * Math.PI);
+          return v.set(this.ox + this.tx*along, this.oy + height, this.oz + this.tz*along);
+        }
+      }
 
       for (let i = 0; i < count; i++) {
-        const a = (i / count) * Math.PI * 2;
-        const nx = Math.sin(a), nz = Math.cos(a);           // outward normal
-        const tx = Math.cos(a), tz = -Math.sin(a);           // tangent
-        const STEPS = 11;
-        for (let j = 0; j < STEPS; j++) {
-          const t  = j / (STEPS - 1);
-          const sr = shellLen * 0.26 * (1 - t * 0.78);      // shrinking sphere radius
-          const along = (t - 0.5) * shellLen;               // position along tangent
-          const height = shellLen * 0.45 * Math.sin(t * Math.PI); // arc
-          const radOut = radius - sr * 0.35;
-          const x = nx * radOut + tx * along;
-          const z = nz * radOut + tz * along;
-          const y = bottomY + sr + height;
-          const geo  = new THREE.SphereGeometry(sr, 7, 6);
-          const mesh = new THREE.Mesh(geo, mat);
-          mesh.position.set(x, y, z);
-          mesh.castShadow = true;
-          cakeGroup.add(mesh);
-        }
+        const a  = (i/count)*Math.PI*2;
+        const tx = Math.cos(a), tz = -Math.sin(a);                   // tangent
+        const cx = Math.sin(a)*radius, cz = Math.cos(a)*radius;
+        // start shell half-length behind centre so it's centred at this angle
+        const curve = new ShellCurve(cx - tx*shellLen*0.5, cz - tz*shellLen*0.5, bottomY, tx, tz);
+        const geo = starTubeGeo(curve, 40, 6, maxR, maxR*0.58,
+          t => {
+            if (t < 0.12) return t / 0.12;                        // sharp rise at tail
+            if (t < 0.48) return 1.0;                             // full-width body
+            return Math.pow((1-t) / 0.52, 0.50);                  // taper to pointed tip
+          }
+        );
+        const mesh = new THREE.Mesh(geo, mat);
+        mesh.castShadow = true;
+        cakeGroup.add(mesh);
       }
     }
 
+    // ── Rope border ──────────────────────────────────────────────────────────
     else if (pipingStyle === 'rope') {
-      // Rope border: sinusoidal helix that runs around the top edge
-      const twists = Math.max(12, Math.round(2 * Math.PI * radius * 6));
+      // Twisted 6-point star tube around the top edge.
+      // The cross-section rotates as it travels around the cake → rope-like twist.
+      const twists = Math.round(2*Math.PI*radius * 5.5);
       class RopeCurve extends THREE.Curve {
-        constructor(r, y, n) { super(); this.r = r; this.y = y; this.n = n; }
-        getPoint(t, v = new THREE.Vector3()) {
-          const a = t * Math.PI * 2;
-          const bob = Math.sin(t * Math.PI * 2 * this.n) * 0.022;
-          return v.set(Math.sin(a) * this.r, this.y + bob, Math.cos(a) * this.r);
+        constructor(r, y, n) { super(); this.r=r; this.y=y; this.n=n; }
+        getPoint(t, v=new THREE.Vector3()) {
+          const a   = t * Math.PI * 2;
+          const bob = Math.sin(t * Math.PI*2*this.n) * 0.016; // gentle sinusoidal weave
+          return v.set(Math.sin(a)*(this.r+bob*0.2), this.y+bob, Math.cos(a)*(this.r+bob*0.2));
         }
       }
-      const curve = new RopeCurve(radius + 0.018, topY + 0.032, twists);
-      const geo   = new THREE.TubeGeometry(curve, twists * 10, 0.032, 8, true);
-      const mesh  = new THREE.Mesh(geo, mat);
+      const tubeR = 0.033;
+      const curve  = new RopeCurve(radius + 0.016, topY + tubeR, twists);
+      // twistPerSeg: star rotates by twists full turns over the whole path
+      const segs = twists * 8;
+      const twistPerSeg = (Math.PI*2 * twists) / segs;
+      const geo = starTubeGeo(curve, segs, 6, tubeR, tubeR*0.60, null, twistPerSeg);
+      const mesh = new THREE.Mesh(geo, mat);
       mesh.castShadow = true;
       cakeGroup.add(mesh);
     }
