@@ -558,28 +558,23 @@ if (!root.dataset.ready) {
     capM.renderOrder = 1;
     cakeGroup.add(capM);
 
-    // ── 2. Overflow rim (torus) ──────────────────────────────────────────────
-    // The ganache rounds over the top edge before dripping down.
-    // Tube radius and torus centre scale with the cake radius.
-    const RIM_TUBE  = radius * 0.046;
-    const RIM_CTR   = radius + radius * 0.002;
-    const rimGeo    = new THREE.TorusGeometry(RIM_CTR, RIM_TUBE, 24, 128);
-    const rimM      = new THREE.Mesh(rimGeo, mat);
-    rimM.rotation.x = Math.PI / 2;
-    // Sit so the top of the torus blends into the cap underside
-    rimM.position.y = topY - RIM_TUBE * 0.30;
-    cakeGroup.add(rimM);
+    // ── 2. Edge strip — flat vertical band at the cake rim ──────────────────
+    // A thin cylinder strip at the outer edge so the ganache has a clean
+    // sharp lip rather than a rounded torus bulge.
+    const EDGE_H   = CAP_H * 1.6;
+    const edgeGeo  = new THREE.CylinderGeometry(CAP_R, CAP_R, EDGE_H, 128, 1, true);
+    const edgeM    = new THREE.Mesh(edgeGeo, mat);
+    edgeM.position.y = topY + CAP_H * 0.5 - EDGE_H * 0.5 + 0.0005;
+    cakeGroup.add(edgeM);
 
     // ── 3. Individual drips ──────────────────────────────────────────────────
-    // Walk around the circumference with irregular gap sizes so spacing is
-    // never perfectly uniform — clusters, pairs and wide gaps all occur.
+    const RIM_TUBE  = EDGE_H * 0.5; // used only for DRIP_Y0/MAX_LEN offsets
     const BASE_STEP = (Math.PI * 2) / Math.round(radius * 17 + 15);
     const angles    = [];
-    let cursor      = rng() * BASE_STEP;          // randomised start offset
+    let cursor      = rng() * BASE_STEP;
     while (cursor < Math.PI * 2) {
       angles.push(cursor);
       const g = rng();
-      // 14% chance close pair, 72% normal, 14% wide gap
       cursor += g < 0.14
         ? BASE_STEP * (0.32 + rng() * 0.26)
         : g < 0.86
@@ -587,9 +582,8 @@ if (!root.dataset.ready) {
         : BASE_STEP * (1.55 + rng() * 1.05);
     }
 
-    // Drips start inside the rim and cannot end below the tier base
-    const DRIP_Y0  = topY - RIM_TUBE * 0.38;
-    const MAX_LEN  = (topY - RIM_TUBE * 0.38) - bottomY - radius * 0.01;
+    const DRIP_Y0  = topY - RIM_TUBE * 0.4;
+    const MAX_LEN  = DRIP_Y0 - bottomY - radius * 0.01;
 
     // Radial depth of ganache ribbon — keep thin so it reads as poured, not extruded
     const DEPTH = radius * 0.011;
@@ -633,9 +627,13 @@ if (!root.dataset.ready) {
       );
       shape.lineTo(-topHW, 0);
 
+      const BEVEL = DEPTH * 0.28;
       const geo  = new THREE.ExtrudeGeometry(shape, {
-        depth:        DEPTH,
-        bevelEnabled: false,
+        depth:          DEPTH,
+        bevelEnabled:   true,
+        bevelThickness: BEVEL,
+        bevelSize:      BEVEL,
+        bevelSegments:  2,
       });
 
       const mesh = new THREE.Mesh(geo, mat);
