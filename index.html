@@ -559,7 +559,7 @@ if (!root.dataset.ready) {
 
     // ── Drip layout ───────────────────────────────────────────────────────────
     // Place drips around the circumference with irregular spacing.
-    const NUM_DRIPS = Math.round(radius * 15 + 12);
+    const NUM_DRIPS = Math.round(radius * 20 + 16);
     const baseStep  = (Math.PI * 2) / NUM_DRIPS;
     const drips     = [];
     let cursor      = rng() * baseStep;
@@ -571,7 +571,7 @@ if (!root.dataset.ready) {
         : roll < 0.63 ? tierH * (0.30 + rng() * 0.28)
         : roll < 0.86 ? tierH * (0.56 + rng() * 0.26)
         :               tierH * (0.80 + rng() * 0.16);
-      const angWidth = baseStep * (0.42 + rng() * 0.46);
+      const angWidth = baseStep * (0.14 + rng() * 0.14);
       drips.push({ angle: cursor, length: Math.min(len, tierH * 0.94), width: angWidth });
       const g = rng();
       cursor += g < 0.14
@@ -584,7 +584,7 @@ if (!root.dataset.ready) {
     // ── Depth function — raised-cosine kernels, C¹ continuous ────────────────
     // Each drip contributes a smooth bump. Adjacent columns with very different
     // depths produce the natural U-shaped valleys between drips.
-    const rimH      = tierH * 0.048;
+    const rimH      = tierH * 0.13;
     const MAX_DEPTH = tierH * 0.96;
 
     function dripDepth(theta) {
