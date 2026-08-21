@@ -1,0 +1,1395 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>360° Cake Visualiser</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<style>
+:root{
+  --viz-border:#e5e7eb;
+  --viz-card:#ffffff;
+  --viz-text:#222;
+  --viz-muted:#6b7280;
+  --viz-accent:#111827;
+  --viz-accent-text:#fff;
+  --viz-accent-bg:#f3f4f6;
+  --viz-accent-bg-subtle:#f9fafb;
+}
+body{margin:0;padding:18px;background:#fff;color:#222;font-family:Arial,Helvetica,sans-serif}
+.form-check{display:flex;align-items:center;gap:8px}
+</style>
+</head>
+<body>
+<section id="cake360Stable" class="w-full">
+<style>
+#cake360Stable *{box-sizing:border-box}
+#cake360Stable .viewer{position:relative;height:590px;overflow:hidden;border:1px solid var(--viz-border);border-radius:20px;background:radial-gradient(circle at 50% 27%,#fff 0%,#f7f4ef 64%,#e8e3dd 100%);touch-action:none;overscroll-behavior:contain}
+#cake360Stable #host,#cake360Stable #host canvas{width:100%;height:100%;display:block;touch-action:none;overscroll-behavior:none;user-select:none;-webkit-user-select:none}
+#cake360Stable #host canvas{cursor:grab}
+#cake360Stable #host canvas.dragging{cursor:grabbing}
+#cake360Stable .glass{border:1px solid rgba(0,0,0,.08);background:rgba(255,255,255,.46);backdrop-filter:blur(10px);color:#292929}
+#cake360Stable .topbar{position:absolute;left:11px;top:11px;z-index:8;display:flex;gap:5px;align-items:center}
+#cake360Stable .pill{height:32px;border-radius:9px;padding:0 9px;font-size:11px;display:flex;align-items:center;justify-content:center}
+#cake360Stable .pill.active{background:rgba(255,255,255,.83);border-color:rgba(0,0,0,.13)}
+#cake360Stable .tiers{height:32px;border-radius:9px;display:flex;align-items:center;overflow:hidden}
+#cake360Stable .tiers button{width:23px;height:32px;border:0;background:transparent;padding:0;font-size:15px;color:#292929}
+#cake360Stable .tiers button:disabled{opacity:.25}
+#cake360Stable .tiers span{min-width:43px;text-align:center;font-size:10px}
+#cake360Stable .zoom{position:absolute;right:11px;top:11px;z-index:8;display:flex;flex-direction:column;gap:5px}
+#cake360Stable .zoom button{width:33px;height:33px;border-radius:9px;padding:0;font-size:18px}
+#cake360Stable .angle{position:absolute;left:11px;top:51px;z-index:4;padding:4px 7px;border-radius:8px;font-size:9px;pointer-events:none}
+#cake360Stable .hint{position:absolute;left:50%;bottom:9px;transform:translateX(-50%);z-index:4;padding:5px 9px;border-radius:999px;background:rgba(25,25,25,.5);backdrop-filter:blur(6px);color:#fff;font-size:9px;white-space:nowrap;pointer-events:none}
+#cake360Stable .float-editor{position:absolute;left:11px;bottom:42px;z-index:8;display:none;flex-direction:column;gap:4px;align-items:flex-start}
+#cake360Stable .float-editor.show{display:flex}
+#cake360Stable .float-head{display:flex;gap:4px}
+#cake360Stable .tiny-chip{height:27px;padding:0 8px;border-radius:8px;font-size:10px;display:flex;align-items:center}
+#cake360Stable .tiny-close{width:27px;height:27px;border-radius:8px;padding:0;font-size:14px}
+#cake360Stable .measure{display:flex;gap:4px;align-items:center}
+#cake360Stable .measure-label{height:27px;min-width:53px;padding:0 7px;border-radius:8px;font-size:9px;display:flex;align-items:center}
+#cake360Stable .number-wrap{height:27px;border-radius:8px;display:flex;align-items:center;overflow:hidden}
+#cake360Stable .number-wrap button{width:23px;height:27px;border:0;background:transparent;padding:0;font-size:14px;color:#292929}
+#cake360Stable .number-input{width:43px;height:25px;border:0;background:transparent;text-align:right;padding:0 2px;font-size:10px;color:#292929;appearance:textfield}
+#cake360Stable .number-input::-webkit-inner-spin-button,#cake360Stable .number-input::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
+#cake360Stable .unit{padding-right:6px;font-size:9px;color:#555}
+#cake360Stable .side{display:flex;flex-direction:column;gap:13px}
+#cake360Stable .group{border:1px solid var(--viz-border);border-radius:14px;padding:13px;background:var(--viz-card)}
+#cake360Stable .group h2{font-size:14px;font-weight:500;margin:0 0 10px}
+#cake360Stable .swatches{display:flex;gap:7px;flex-wrap:wrap;align-items:center}
+#cake360Stable .swatch{width:31px;height:31px;border-radius:50%;border:2px solid rgba(100,100,100,.2);cursor:pointer}
+#cake360Stable .swatch.active{outline:2px solid rgba(0,0,0,.22);outline-offset:2px}
+#cake360Stable .placement{display:grid;grid-template-columns:1fr 1fr;gap:7px}
+#cake360Stable .side-btn{height:36px;border:1px solid var(--viz-border);background:var(--viz-card);border-radius:10px;font-size:12px;cursor:pointer}
+#cake360Stable .side-btn.active{background:var(--viz-accent);color:var(--viz-accent-text);border-color:var(--viz-accent)}
+#cake360Stable .range-head{display:flex;justify-content:space-between;gap:8px;font-size:11px}
+#cake360Stable .file-box{border:1px dashed rgba(0,0,0,.18);border-radius:12px;padding:10px;background:rgba(255,255,255,.35)}
+#cake360Stable .file-name{margin-top:6px;font-size:10px;color:#666;word-break:break-all}
+#cake360Stable .remove-image{width:100%;height:32px;border:1px solid var(--viz-border);background:var(--viz-card);border-radius:9px;font-size:11px;cursor:pointer}
+#cake360Stable .dec-grid{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+#cake360Stable .dec-btn{height:34px;border:1px solid var(--viz-border);background:var(--viz-card);border-radius:10px;font-size:11px;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:3px}
+#cake360Stable .dec-btn.active{background:var(--viz-accent);color:var(--viz-accent-text);border-color:var(--viz-accent)}
+#cake360Stable .drip-colors{display:flex;gap:7px;flex-wrap:wrap;align-items:center;margin-top:8px}
+#cake360Stable .drip-swatch{width:26px;height:26px;border-radius:50%;border:2px solid rgba(100,100,100,.2);cursor:pointer}
+#cake360Stable .drip-swatch.active{outline:2px solid rgba(0,0,0,.22);outline-offset:2px}
+#cake360Stable .candle-row{display:flex;gap:6px;align-items:center;margin-top:8px}
+#cake360Stable .candle-count{display:flex;gap:3px;align-items:center;border:1px solid var(--viz-border);border-radius:8px;overflow:hidden;height:28px;background:var(--viz-card)}
+#cake360Stable .candle-count button{width:22px;height:28px;border:0;background:transparent;font-size:14px;color:#292929;cursor:pointer}
+#cake360Stable .candle-count span{min-width:28px;text-align:center;font-size:11px}
+#cake360Stable .mini-swatches{display:flex;gap:5px;flex-wrap:wrap;margin-top:6px}
+#cake360Stable .mini-swatch{width:22px;height:22px;border-radius:50%;border:2px solid rgba(100,100,100,.2);cursor:pointer}
+#cake360Stable .mini-swatch.active{outline:2px solid rgba(0,0,0,.22);outline-offset:2px}
+#cake360Stable .subsection{margin-top:8px;padding-top:8px;border-top:1px solid var(--viz-border)}
+#cake360Stable .sub-label{font-size:10px;color:#555;margin-bottom:5px}
+@media(max-width:460px){
+ #cake360Stable .viewer{height:540px}
+ #cake360Stable .topbar{left:8px;top:8px}
+ #cake360Stable .zoom{right:8px;top:47px}
+ #cake360Stable .angle{left:8px;top:47px}
+ #cake360Stable .float-editor{left:8px;bottom:39px}
+}
+</style>
+
+<div class="grid gap-5 md:grid-cols-[1.5fr_.8fr]">
+  <div>
+    <div class="viewer">
+      <div id="host" aria-label="Interactive 360 degree cake visualiser"></div>
+
+      <div class="topbar">
+        <button id="sideView" class="pill glass active" type="button">Side</button>
+        <button id="topView" class="pill glass" type="button">Top</button>
+        <div class="tiers glass">
+          <button id="removeTier" type="button">&#8722;</button>
+          <span id="tierLabel">1 Tier</span>
+          <button id="addTier" type="button">+</button>
+        </div>
+      </div>
+
+      <div id="angle" class="angle glass">Side · 0°</div>
+
+      <div class="zoom">
+        <button id="zoomIn" class="glass" type="button">+</button>
+        <button id="zoomOut" class="glass" type="button">&#8722;</button>
+      </div>
+
+      <div id="floatEditor" class="float-editor">
+        <div class="float-head">
+          <div id="tierName" class="tiny-chip glass">Tier 1</div>
+          <button id="closeEditor" class="tiny-close glass" type="button">&#215;</button>
+        </div>
+        <div class="measure">
+          <div class="measure-label glass">Diameter</div>
+          <div class="number-wrap glass">
+            <button id="diamMinus" type="button">&#8722;</button>
+            <input id="diamInput" class="number-input" type="number" min="10" max="35" value="20">
+            <span class="unit">cm</span>
+            <button id="diamPlus" type="button">+</button>
+          </div>
+        </div>
+        <div class="measure">
+          <div class="measure-label glass">Height</div>
+          <div class="number-wrap glass">
+            <button id="heightMinus" type="button">&#8722;</button>
+            <input id="heightInput" class="number-input" type="number" min="6" max="20" value="12">
+            <span class="unit">cm</span>
+            <button id="heightPlus" type="button">+</button>
+          </div>
+        </div>
+      </div>
+
+      <div id="hint" class="hint">Drag to rotate &middot; scroll to zoom &middot; tap tier to edit</div>
+    </div>
+  </div>
+
+  <div class="side">
+
+    <!-- Icing colour -->
+    <div class="group">
+      <h2>Icing colour</h2>
+      <div class="swatches">
+        <button class="swatch active" data-color="#f1e7d8" style="background:#f1e7d8" type="button" title="Vanilla cream"></button>
+        <button class="swatch" data-color="#efb8c5" style="background:#efb8c5" type="button" title="Blush pink"></button>
+        <button class="swatch" data-color="#b8d0e6" style="background:#b8d0e6" type="button" title="Baby blue"></button>
+        <button class="swatch" data-color="#c9dbbb" style="background:#c9dbbb" type="button" title="Sage green"></button>
+        <button class="swatch" data-color="#d7b491" style="background:#d7b491" type="button" title="Caramel"></button>
+        <button class="swatch" data-color="#f8f8f6" style="background:#f8f8f6;border-color:#ccc" type="button" title="White"></button>
+        <button class="swatch" data-color="#2d1a0e" style="background:#2d1a0e" type="button" title="Dark chocolate"></button>
+        <input id="customColor" type="color" value="#f1e7d8" class="h-8 w-8 rounded-full border-2 p-0 cursor-pointer" style="border-color:rgba(100,100,100,.2)">
+      </div>
+    </div>
+
+    <!-- Drip -->
+    <div class="group">
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        <h2 style="margin:0">Drip</h2>
+        <label style="display:flex;align-items:center;gap:6px;font-size:12px;cursor:pointer">
+          <input id="dripToggle" type="checkbox">
+          Enable
+        </label>
+      </div>
+      <div id="dripOptions" style="display:none">
+        <div class="sub-label" style="margin-top:8px">Drip colour</div>
+        <div class="drip-colors">
+          <button class="drip-swatch active" data-dripcolor="#2a0e00" style="background:#2a0e00" type="button" title="Dark chocolate"></button>
+          <button class="drip-swatch" data-dripcolor="#6b3c18" style="background:#6b3c18" type="button" title="Milk chocolate"></button>
+          <button class="drip-swatch" data-dripcolor="#f5ede0" style="background:#f5ede0;border-color:#bbb" type="button" title="White chocolate"></button>
+          <button class="drip-swatch" data-dripcolor="#c88a0a" style="background:#c88a0a" type="button" title="Caramel"></button>
+          <button class="drip-swatch" data-dripcolor="#c8355a" style="background:#c8355a" type="button" title="Strawberry"></button>
+          <input id="dripCustomColor" type="color" value="#2a0e00" class="h-7 w-7 rounded-full border-2 p-0 cursor-pointer" style="border-color:rgba(100,100,100,.2)">
+        </div>
+      </div>
+    </div>
+
+    <!-- Decorations -->
+    <div class="group">
+      <h2>Decorations</h2>
+      <div class="dec-grid">
+        <button id="btnSprinkles" class="dec-btn" type="button">&#127874; Sprinkles</button>
+        <button id="btnCandles" class="dec-btn" type="button">&#128305; Candles</button>
+        <button id="btnPearls" class="dec-btn" type="button">&#9898; Pearls</button>
+        <button id="btnRibbon" class="dec-btn" type="button">&#127872; Ribbon</button>
+        <button id="btnPiping" class="dec-btn" type="button" style="grid-column:1/-1">&#127845; Piping</button>
+      </div>
+
+      <div id="pipingRow" style="display:none" class="subsection">
+        <div class="sub-label">Style</div>
+        <div class="dec-grid" style="grid-template-columns:1fr 1fr 1fr;gap:5px;margin-bottom:8px">
+          <button id="pipingRosettes" class="dec-btn active" type="button" style="font-size:10px">Rosettes</button>
+          <button id="pipingShells"   class="dec-btn" type="button" style="font-size:10px">Shells</button>
+          <button id="pipingRope"     class="dec-btn" type="button" style="font-size:10px">Rope</button>
+        </div>
+        <div class="sub-label">Colour</div>
+        <div class="mini-swatches">
+          <button class="mini-swatch active" data-pipingcolor="#f1e7d8" style="background:#f1e7d8;border-color:#bbb" type="button" title="Ivory"></button>
+          <button class="mini-swatch" data-pipingcolor="#f8f8f6" style="background:#f8f8f6;border-color:#ccc" type="button" title="White"></button>
+          <button class="mini-swatch" data-pipingcolor="#efb8c5" style="background:#efb8c5" type="button" title="Blush"></button>
+          <button class="mini-swatch" data-pipingcolor="#b8d0bc" style="background:#b8d0bc" type="button" title="Sage"></button>
+          <button class="mini-swatch" data-pipingcolor="#b0c8e8" style="background:#b0c8e8" type="button" title="Blue"></button>
+          <button class="mini-swatch" data-pipingcolor="#d4af37" style="background:#d4af37" type="button" title="Gold"></button>
+          <button class="mini-swatch" data-pipingcolor="#2a0e00" style="background:#2a0e00" type="button" title="Chocolate"></button>
+          <input id="pipingCustomColor" type="color" value="#f1e7d8" class="h-6 w-6 rounded-full border-2 p-0 cursor-pointer" style="border-color:rgba(100,100,100,.2)">
+        </div>
+      </div>
+
+      <div id="candleCountRow" style="display:none" class="candle-row">
+        <span style="font-size:11px;flex:1">Number of candles</span>
+        <div class="candle-count">
+          <button id="candleMinus" type="button">&#8722;</button>
+          <span id="candleCountLabel">5</span>
+          <button id="candlePlus" type="button">+</button>
+        </div>
+      </div>
+
+      <div id="pearlColorRow" style="display:none" class="subsection">
+        <div class="sub-label">Pearl colour</div>
+        <div class="mini-swatches">
+          <button class="mini-swatch active" data-pearlcolor="#f5f5f0" style="background:#f5f5f0;border-color:#bbb" type="button" title="White"></button>
+          <button class="mini-swatch" data-pearlcolor="#d4af37" style="background:#d4af37" type="button" title="Gold"></button>
+          <button class="mini-swatch" data-pearlcolor="#c0c0c0" style="background:#c0c0c0" type="button" title="Silver"></button>
+          <button class="mini-swatch" data-pearlcolor="#f9c2e2" style="background:#f9c2e2" type="button" title="Pink"></button>
+          <button class="mini-swatch" data-pearlcolor="#b8d0e6" style="background:#b8d0e6" type="button" title="Blue"></button>
+        </div>
+      </div>
+
+      <div id="ribbonColorRow" style="display:none" class="subsection">
+        <div class="sub-label">Ribbon colour</div>
+        <div class="mini-swatches">
+          <button class="mini-swatch active" data-ribboncolor="#e8a0c0" style="background:#e8a0c0" type="button" title="Pink"></button>
+          <button class="mini-swatch" data-ribboncolor="#d4af37" style="background:#d4af37" type="button" title="Gold"></button>
+          <button class="mini-swatch" data-ribboncolor="#b8d0e6" style="background:#b8d0e6" type="button" title="Blue"></button>
+          <button class="mini-swatch" data-ribboncolor="#c9dbbb" style="background:#c9dbbb" type="button" title="Green"></button>
+          <button class="mini-swatch" data-ribboncolor="#2a1200" style="background:#2a1200" type="button" title="Chocolate"></button>
+          <input id="ribbonCustomColor" type="color" value="#e8a0c0" class="h-6 w-6 rounded-full border-2 p-0 cursor-pointer" style="border-color:rgba(100,100,100,.2)">
+        </div>
+      </div>
+    </div>
+
+    <!-- Upload image -->
+    <div class="group space-y-3">
+      <h2>Upload image</h2>
+      <div class="file-box">
+        <input id="upload" type="file" accept="image/png,image/jpeg" class="block w-full text-sm">
+        <div id="fileName" class="file-name">No image selected</div>
+      </div>
+
+      <label for="targetTier" class="text-sm">Apply to tier</label>
+      <select id="targetTier" class="w-full rounded-xl border px-3 py-2 text-base"></select>
+
+      <div class="placement">
+        <button id="sidePlacement" class="side-btn active" type="button">Side wrap</button>
+        <button id="topPlacement" class="side-btn" type="button">Top</button>
+      </div>
+
+      <div>
+        <div class="range-head"><label for="artSize">Image size</label><output id="artSizeOut">65%</output></div>
+        <input id="artSize" type="range" min="15" max="160" value="65" class="w-full">
+      </div>
+
+      <div>
+        <div class="range-head"><label for="artAround">Position around cake</label><output id="artAroundOut">0°</output></div>
+        <input id="artAround" type="range" min="0" max="359" value="0" class="w-full">
+      </div>
+
+      <button id="removeImage" class="remove-image" type="button">Remove image</button>
+    </div>
+
+    <!-- Cake board -->
+    <div class="group">
+      <div class="form-check">
+        <input id="board" class="form-check-input" type="checkbox" checked>
+        <label for="board" class="form-check-label text-sm">Silver foil cake board</label>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<script type="module">
+import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.179.1/+esm';
+
+const root = document.getElementById('cake360Stable');
+if (!root.dataset.ready) {
+  root.dataset.ready = '1';
+
+  const $ = id => root.querySelector('#' + id);
+  const host = $('host');
+  const sideViewBtn = $('sideView');
+  const topViewBtn = $('topView');
+  const angleEl = $('angle');
+  const addTierBtn = $('addTier');
+  const removeTierBtn = $('removeTier');
+  const tierLabelEl = $('tierLabel');
+  const targetTierSel = $('targetTier');
+  const customColorIn = $('customColor');
+  const uploadIn = $('upload');
+  const fileNameEl = $('fileName');
+  const sidePlacementBtn = $('sidePlacement');
+  const topPlacementBtn = $('topPlacement');
+  const artSizeIn = $('artSize');
+  const artAroundIn = $('artAround');
+  const boardChk = $('board');
+  const floatEditorEl = $('floatEditor');
+  const tierNameEl = $('tierName');
+  const diamInputEl = $('diamInput');
+  const heightInputEl = $('heightInput');
+  const dripToggleChk = $('dripToggle');
+  const dripOptionsEl = $('dripOptions');
+
+  // State
+  let icing = '#f1e7d8';
+  let placement = 'side';
+  let uploaded = null;
+  let azimuth = 0;
+  let elevation = 0.22;
+  let zoomDistance = 11;
+  let tierCount = 1;
+  let selectedTier = null;
+  let imageTier = 0;
+  let tiers = [
+    { diameter: 20, height: 12 },
+    { diameter: 15, height: 10 },
+    { diameter: 10, height: 9 }
+  ];
+
+  let dripEnabled = false;
+  let dripColor = '#2a0e00';
+  let sprinklesEnabled = false;
+  let candlesEnabled = false;
+  let candleCount = 5;
+  let pearlsEnabled = false;
+  let pearlColor = '#f5f5f0';
+  let ribbonEnabled = false;
+  let ribbonColor = '#e8a0c0';
+  let pipingEnabled = false;
+  let pipingStyle = 'rosettes';
+  let pipingColor = '#f1e7d8';
+
+  // Scene setup
+  const scene = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera(34, 1, 0.1, 100);
+  const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  renderer.outputColorSpace = THREE.SRGBColorSpace;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.05;
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  host.appendChild(renderer.domElement);
+
+  // Lighting
+  scene.add(new THREE.HemisphereLight(0xffffff, 0xd7d0c9, 1.4));
+
+  const keyLight = new THREE.DirectionalLight(0xffffff, 2.1);
+  keyLight.position.set(-4, 7, 5);
+  keyLight.castShadow = true;
+  keyLight.shadow.mapSize.width = 1024;
+  keyLight.shadow.mapSize.height = 1024;
+  keyLight.shadow.camera.near = 0.1;
+  keyLight.shadow.camera.far = 30;
+  keyLight.shadow.camera.left = -9;
+  keyLight.shadow.camera.right = 9;
+  keyLight.shadow.camera.top = 9;
+  keyLight.shadow.camera.bottom = -9;
+  keyLight.shadow.bias = -0.001;
+  keyLight.shadow.radius = 2;
+  scene.add(keyLight);
+
+  const fillLight = new THREE.DirectionalLight(0xfff5ec, 0.68);
+  fillLight.position.set(4, 4, 4);
+  scene.add(fillLight);
+
+  const rimLight = new THREE.DirectionalLight(0xffffff, 0.38);
+  rimLight.position.set(3, 4, -5);
+  scene.add(rimLight);
+
+  const lowFill = new THREE.DirectionalLight(0xffffff, 0.16);
+  lowFill.position.set(0, -5, 3);
+  scene.add(lowFill);
+
+  const cakeGroup = new THREE.Group();
+  scene.add(cakeGroup);
+
+  const lookTarget = new THREE.Vector3(0, 1.2, 0);
+  const raycaster = new THREE.Raycaster();
+  const mouseVec = new THREE.Vector2();
+  let tierMeshes = [];
+
+  // Helpers
+  function hexToRgb(hex) {
+    const s = hex.replace('#', '');
+    return [parseInt(s.slice(0, 2), 16), parseInt(s.slice(2, 4), 16), parseInt(s.slice(4, 6), 16)];
+  }
+
+  function hexToThreeColor(hex) {
+    const [r, g, b] = hexToRgb(hex);
+    return new THREE.Color(r / 255, g / 255, b / 255);
+  }
+
+  // Camera
+  function setCameraFromState() {
+    const maxEl = Math.PI / 2 - 0.035;
+    elevation = Math.max(-maxEl, Math.min(maxEl, elevation));
+    zoomDistance = Math.max(4.5, Math.min(20, zoomDistance));
+    const h = zoomDistance * Math.cos(elevation);
+    camera.position.set(
+      Math.sin(azimuth) * h,
+      lookTarget.y + Math.sin(elevation) * zoomDistance,
+      Math.cos(azimuth) * h
+    );
+    camera.lookAt(lookTarget);
+    const yaw = ((azimuth * 180 / Math.PI) % 360 + 360) % 360;
+    const pitch = elevation * 180 / Math.PI;
+    angleEl.textContent = `${pitch > 65 ? 'Top' : pitch < -65 ? 'Bottom' : 'Side'} · ${Math.round(yaw)}°`;
+  }
+
+  function setZoom(d) {
+    zoomDistance = Math.max(4.5, Math.min(20, d));
+    setCameraFromState();
+  }
+
+  function makeMaterial(tex, isTopSurface) {
+    const mat = new THREE.MeshPhysicalMaterial({
+      map: tex,
+      roughness: 0.91,
+      metalness: 0,
+      side: THREE.DoubleSide,
+    });
+    if (isTopSurface) {
+      mat.polygonOffset = true;
+      mat.polygonOffsetFactor = -1;
+      mat.polygonOffsetUnits = -1;
+    }
+    return mat;
+  }
+
+  // Texture generators
+  function butterTexture(isTop, tierIndex) {
+    const w = isTop ? 768 : 1200;
+    const h = isTop ? 768 : 600;
+    const cv = document.createElement('canvas');
+    cv.width = w; cv.height = h;
+    const ctx = cv.getContext('2d');
+
+    ctx.fillStyle = icing;
+    ctx.fillRect(0, 0, w, h);
+
+    // Palette-knife horizontal strokes
+    for (let i = 0; i < 52; i++) {
+      const y = (i + 0.5) / 52 * h + (Math.random() - 0.5) * 2.5;
+      ctx.strokeStyle = Math.random() > 0.5 ? 'rgba(255,255,255,.06)' : 'rgba(60,40,24,.026)';
+      ctx.lineWidth = 0.5 + Math.random() * 0.5;
+      ctx.beginPath();
+      ctx.moveTo(0, y);
+      for (let x = 0; x <= w; x += 16) {
+        ctx.lineTo(x, y + Math.sin(x * 0.018 + i * 0.7) * 1.1);
+      }
+      ctx.stroke();
+    }
+    // Occasional wider swipe
+    for (let i = 0; i < 6; i++) {
+      const y = Math.random() * h;
+      ctx.strokeStyle = 'rgba(255,255,255,.04)';
+      ctx.lineWidth = 2 + Math.random() * 4;
+      ctx.beginPath();
+      ctx.moveTo(0, y);
+      for (let x = 0; x <= w; x += 32) {
+        ctx.lineTo(x, y + Math.sin(x * 0.01 + i) * 2.5);
+      }
+      ctx.stroke();
+    }
+
+    // Image upload overlay
+    if (uploaded && tierIndex === imageTier) {
+      if (!isTop && placement === 'side') {
+        const scale = Number(artSizeIn.value) / 100;
+        const iw = w * 0.31 * scale;
+        const ih = iw * (uploaded.height / uploaded.width);
+        const cx = (Number(artAroundIn.value) / 360) * w;
+        [-w, 0, w].forEach(shift => ctx.drawImage(uploaded, cx - iw / 2 + shift, h / 2 - ih / 2, iw, ih));
+      }
+      if (isTop && placement === 'top') {
+        const scale = Number(artSizeIn.value) / 100;
+        const iw = w * 0.52 * scale;
+        const ih = iw * (uploaded.height / uploaded.width);
+        ctx.save();
+        ctx.translate(w / 2, h / 2);
+        ctx.rotate(Number(artAroundIn.value) * Math.PI / 180);
+        ctx.drawImage(uploaded, -iw / 2, -ih / 2, iw, ih);
+        ctx.restore();
+      }
+    }
+
+    const tex = new THREE.CanvasTexture(cv);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.wrapS = THREE.RepeatWrapping;
+    return tex;
+  }
+
+  function foilTexture() {
+    const cv = document.createElement('canvas');
+    cv.width = 900; cv.height = 900;
+    const ctx = cv.getContext('2d');
+    ctx.fillStyle = '#e9e9e8';
+    ctx.fillRect(0, 0, 900, 900);
+    const g = ctx.createRadialGradient(330, 290, 20, 450, 450, 630);
+    g.addColorStop(0, 'rgba(255,255,255,.76)');
+    g.addColorStop(0.5, 'rgba(255,255,255,.18)');
+    g.addColorStop(1, 'rgba(120,125,130,.1)');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, 900, 900);
+    for (let i = 0; i < 400; i++) {
+      const sx = Math.random() * 900, sy = Math.random() * 900;
+      const a = Math.random() * Math.PI * 2;
+      const len = 10 + Math.random() * 55;
+      ctx.strokeStyle = Math.random() > 0.5 ? 'rgba(255,255,255,.28)' : 'rgba(90,95,100,.07)';
+      ctx.lineWidth = 0.4;
+      ctx.beginPath();
+      ctx.moveTo(sx, sy);
+      ctx.lineTo(sx + Math.cos(a) * len, sy + Math.sin(a) * len);
+      ctx.stroke();
+    }
+    const tex = new THREE.CanvasTexture(cv);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    return tex;
+  }
+
+  // Geometry
+  function cakeGeometry(radius, height) {
+    const half = height / 2;
+    const soft = 0.028;
+    const pts = [];
+    pts.push(new THREE.Vector2(0.001, -half));
+    pts.push(new THREE.Vector2(radius, -half));
+    for (let i = 1; i < 30; i++) pts.push(new THREE.Vector2(radius, -half + (height - soft) * (i / 30)));
+    for (let i = 0; i <= 10; i++) {
+      const a = Math.PI / 2 * (i / 10);
+      pts.push(new THREE.Vector2(radius - soft + soft * Math.cos(a), half - soft + soft * Math.sin(a)));
+    }
+    pts.push(new THREE.Vector2(0.001, half));
+    return new THREE.LatheGeometry(pts, 192);
+  }
+
+  // Drips
+  function buildDrips(radius, topY, bottomY) {
+    const col   = hexToThreeColor(dripColor);
+    const tierH = topY - bottomY;
+
+    // Very glossy poured-chocolate look
+    const mat = new THREE.MeshPhysicalMaterial({
+      color:              col,
+      roughness:          0.05,
+      metalness:          0.0,
+      clearcoat:          1.0,
+      clearcoatRoughness: 0.04,
+    });
+
+    // Seeded RNG — stable per tier, unique per tier
+    let _s = ((Math.round(radius * 997) * 7919) ^ (Math.round(topY * 883) * 6271)) | 0;
+    _s = _s || 0xCAFE;
+    function rng() {
+      _s = (Math.imul(_s, 1664525) + 1013904223) | 0;
+      return (_s >>> 0) / 0x100000000;
+    }
+
+    // ── Top flat cap ─────────────────────────────────────────────────────────
+    const CAP_H = Math.max(0.016, radius * 0.022);
+    const CAP_R = radius + radius * 0.005;
+    const capM  = new THREE.Mesh(
+      new THREE.CylinderGeometry(CAP_R, CAP_R, CAP_H, 128, 1),
+      mat
+    );
+    capM.position.y = topY + CAP_H * 0.5;
+    capM.castShadow = true;
+    cakeGroup.add(capM);
+
+    // ── Drip layout ───────────────────────────────────────────────────────────
+    // Place drips around the circumference with irregular spacing.
+    const NUM_DRIPS = Math.round(radius * 20 + 16);
+    const baseStep  = (Math.PI * 2) / NUM_DRIPS;
+    const drips     = [];
+    let cursor      = rng() * baseStep;
+    while (cursor < Math.PI * 2) {
+      const roll = rng();
+      const len  =
+          roll < 0.10 ? tierH * (0.05 + rng() * 0.06)
+        : roll < 0.28 ? tierH * (0.14 + rng() * 0.16)
+        : roll < 0.63 ? tierH * (0.30 + rng() * 0.28)
+        : roll < 0.86 ? tierH * (0.56 + rng() * 0.26)
+        :               tierH * (0.80 + rng() * 0.16);
+      const angWidth = baseStep * (0.28 + rng() * 0.24);
+      drips.push({ angle: cursor, length: Math.min(len, tierH * 0.94), width: angWidth });
+      const g = rng();
+      cursor += g < 0.14
+        ? baseStep * (0.34 + rng() * 0.26)
+        : g < 0.86
+        ? baseStep * (0.74 + rng() * 0.56)
+        : baseStep * (1.58 + rng() * 1.02);
+    }
+
+    // ── Depth function — flat-top kernel ────────────────────────────────────
+    // Full depth across the drip body; smooth shoulder only at the outer 22%.
+    // This gives parallel-sided drips instead of V-shapes.
+    const rimH      = tierH * 0.12;
+    const MAX_DEPTH = tierH * 0.96;
+
+    function dripDepth(theta) {
+      let extra = 0;
+      for (const d of drips) {
+        let dt = ((theta - d.angle) % (Math.PI * 2) + Math.PI * 3) % (Math.PI * 2) - Math.PI;
+        dt = Math.abs(dt);
+        if (dt < d.width) {
+          const t = dt / d.width;          // 0 at centre, 1 at edge
+          let factor;
+          if (t < 0.78) {
+            factor = 1.0;                  // flat-topped body — parallel sides
+          } else {
+            const s = (t - 0.78) / 0.22;  // 0→1 across the shoulder zone
+            factor = 1 - s * s * (3 - 2 * s); // smoothstep to 0
+          }
+          extra = Math.max(extra, d.length * factor);
+        }
+      }
+      return Math.min(rimH + extra, MAX_DEPTH);
+    }
+
+    // ── Parametric cylindrical mesh ───────────────────────────────────────────
+    // One seamless surface: top row is a flat circle edge, each column
+    // stretches down by dripDepth(θ). Columns between drips are short → valleys.
+    // A small lip bulge in the top LIP_FRAC of v makes the overflow look natural.
+    const N_T      = 512;   // angular resolution
+    const N_V      = 80;    // vertical resolution
+    const LIP_R    = radius * 0.030; // max radial overflow bulge
+    const LIP_FRAC = 0.11;           // fraction of v used for lip
+
+    const nVerts = (N_T + 1) * (N_V + 1);
+    const posArr = new Float32Array(nVerts * 3);
+    const uvArr  = new Float32Array(nVerts * 2);
+    const idxArr = [];
+
+    let pi = 0, ui = 0;
+    for (let j = 0; j <= N_V; j++) {
+      const v = j / N_V;
+      for (let i = 0; i <= N_T; i++) {
+        const theta = (Math.PI * 2 * i) / N_T;
+        const depth = dripDepth(theta);
+        const y     = topY - v * depth;
+
+        let r = CAP_R;
+        if (v < LIP_FRAC) {
+          const lv = v / LIP_FRAC;
+          r += LIP_R * Math.sin(Math.PI * lv);
+        }
+
+        posArr[pi++] = Math.sin(theta) * r;
+        posArr[pi++] = y;
+        posArr[pi++] = Math.cos(theta) * r;
+        uvArr[ui++]  = i / N_T;
+        uvArr[ui++]  = v;
+      }
+    }
+
+    for (let j = 0; j < N_V; j++) {
+      for (let i = 0; i < N_T; i++) {
+        const a = j * (N_T + 1) + i;
+        const b = a + 1;
+        const c = (j + 1) * (N_T + 1) + i;
+        const d = c + 1;
+        idxArr.push(a, c, b,  b, c, d);
+      }
+    }
+
+    const stripGeo = new THREE.BufferGeometry();
+    stripGeo.setAttribute('position', new THREE.BufferAttribute(posArr, 3));
+    stripGeo.setAttribute('uv',       new THREE.BufferAttribute(uvArr,  2));
+    stripGeo.setIndex(idxArr);
+    stripGeo.computeVertexNormals();
+
+    const stripM = new THREE.Mesh(stripGeo, mat);
+    stripM.castShadow    = true;
+    stripM.receiveShadow = true;
+    cakeGroup.add(stripM);
+
+    // ── Drip tip caps — partial sphere seals the open bottom of each drip ────
+    for (const d of drips) {
+      const tipR = Math.min(
+        radius * Math.sin(d.width * 0.46) * 0.60,
+        d.length * 0.18,
+        0.058
+      );
+      if (tipR < 0.003) continue;
+
+      const capGeo2 = new THREE.SphereGeometry(tipR, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.60);
+      const cap2    = new THREE.Mesh(capGeo2, mat);
+      cap2.rotation.x = Math.PI;
+      cap2.position.set(
+        Math.sin(d.angle) * CAP_R,
+        topY - (rimH + d.length) + tipR * 0.10,
+        Math.cos(d.angle) * CAP_R
+      );
+      cap2.castShadow = true;
+      cakeGroup.add(cap2);
+    }
+  }
+
+  // Sprinkles
+  function buildSprinkles(topY, radius) {
+    const cols = ['#ff6b8a', '#4fc3f7', '#81c784', '#ffb74d', '#ce93d8', '#fff176', '#ff8a65', '#80deea'];
+    for (let i = 0; i < 200; i++) {
+      const r = Math.sqrt(Math.random()) * radius * 0.9;
+      const a = Math.random() * Math.PI * 2;
+      const len = 0.05 + Math.random() * 0.04;
+      const geo = new THREE.CylinderGeometry(0.01, 0.01, len, 6);
+      const mat = new THREE.MeshPhysicalMaterial({ color: cols[Math.floor(Math.random() * cols.length)], roughness: 0.6 });
+      const mesh = new THREE.Mesh(geo, mat);
+      mesh.position.set(Math.sin(a) * r, topY + 0.008, Math.cos(a) * r);
+      mesh.rotation.x = (Math.random() - 0.5) * 0.7;
+      mesh.rotation.z = Math.random() * Math.PI;
+      mesh.castShadow = true;
+      cakeGroup.add(mesh);
+    }
+  }
+
+  // Candles
+  function buildCandles(topY, radius) {
+    if (candleCount === 0) return;
+    const candlePalette = ['#fff5f5', '#ffe8e8', '#e8f5ff', '#f5ffe8', '#f5e8ff', '#fff3e8'];
+    const step = (Math.PI * 2) / candleCount;
+    const placeR = Math.max(0.01, radius * 0.55);
+
+    for (let i = 0; i < candleCount; i++) {
+      const a = i * step;
+      const cx = Math.sin(a) * placeR;
+      const cz = Math.cos(a) * placeR;
+      const ch = 0.30 + Math.random() * 0.10;
+      const bodyCol = candlePalette[i % candlePalette.length];
+
+      // Body
+      const bodyGeo = new THREE.CylinderGeometry(0.042, 0.042, ch, 12);
+      const bodyMat = new THREE.MeshPhysicalMaterial({ color: bodyCol, roughness: 0.78 });
+      const body = new THREE.Mesh(bodyGeo, bodyMat);
+      body.position.set(cx, topY + ch / 2, cz);
+      body.castShadow = true;
+      cakeGroup.add(body);
+
+      // Wax drips on candle
+      for (let d = 0; d < 2; d++) {
+        const da = (d / 2) * Math.PI * 2 + Math.random() * 1.5;
+        const dLen = 0.035 + Math.random() * 0.055;
+        const dGeo = new THREE.CylinderGeometry(0.006, 0.003, dLen, 6);
+        const dMat = new THREE.MeshPhysicalMaterial({ color: bodyCol, roughness: 0.75 });
+        const drip = new THREE.Mesh(dGeo, dMat);
+        drip.position.set(cx + Math.sin(da) * 0.035, topY + ch - dLen / 2, cz + Math.cos(da) * 0.035);
+        cakeGroup.add(drip);
+      }
+
+      // Wick
+      const wickGeo = new THREE.CylinderGeometry(0.004, 0.004, 0.052, 5);
+      const wick = new THREE.Mesh(wickGeo, new THREE.MeshBasicMaterial({ color: '#1a1208' }));
+      wick.position.set(cx, topY + ch + 0.026, cz);
+      cakeGroup.add(wick);
+
+      // Flame outer (warm glow)
+      const flameOGeo = new THREE.SphereGeometry(0.048, 8, 8);
+      const flameOMat = new THREE.MeshStandardMaterial({
+        color: '#ff9000', emissive: '#ff5500', emissiveIntensity: 0.5,
+        roughness: 1, transparent: true, opacity: 0.5
+      });
+      const flameO = new THREE.Mesh(flameOGeo, flameOMat);
+      flameO.scale.set(0.6, 1.55, 0.6);
+      flameO.position.set(cx, topY + ch + 0.09, cz);
+      cakeGroup.add(flameO);
+
+      // Flame inner (bright core)
+      const flameIGeo = new THREE.SphereGeometry(0.028, 8, 8);
+      const flameIMat = new THREE.MeshStandardMaterial({
+        color: '#fff5c0', emissive: '#ffe090', emissiveIntensity: 1.4,
+        roughness: 1, transparent: true, opacity: 0.92
+      });
+      const flameI = new THREE.Mesh(flameIGeo, flameIMat);
+      flameI.scale.set(0.55, 1.25, 0.55);
+      flameI.position.set(cx, topY + ch + 0.1, cz);
+      cakeGroup.add(flameI);
+
+      // Point light per candle (limit for perf)
+      if (candleCount <= 8) {
+        const light = new THREE.PointLight(0xffa040, 0.45, 0.9);
+        light.position.set(cx, topY + ch + 0.1, cz);
+        cakeGroup.add(light);
+      }
+    }
+  }
+
+  // Pearl border
+  function buildPearls(bottomY, radius) {
+    const pr = 0.055;
+    const count = Math.floor((2 * Math.PI * (radius - pr * 0.5)) / (pr * 2.6));
+    const geo = new THREE.SphereGeometry(pr, 12, 12);
+    const [r, g, b] = hexToRgb(pearlColor);
+    const mat = new THREE.MeshPhysicalMaterial({
+      color: new THREE.Color(r / 255, g / 255, b / 255),
+      roughness: 0.1, metalness: 0.15, clearcoat: 0.97, clearcoatRoughness: 0.07
+    });
+    for (let i = 0; i < count; i++) {
+      const a = (i / count) * Math.PI * 2;
+      const mesh = new THREE.Mesh(geo, mat);
+      mesh.position.set(Math.sin(a) * (radius - pr * 0.15), bottomY + pr, Math.cos(a) * (radius - pr * 0.15));
+      cakeGroup.add(mesh);
+    }
+  }
+
+  // Ribbon
+  function buildRibbon(bottomY, radius) {
+    const rh = 0.072;
+    const geo = new THREE.CylinderGeometry(radius + 0.013, radius + 0.013, rh, 128, 1, true);
+    const [r, g, b] = hexToRgb(ribbonColor);
+    const mat = new THREE.MeshPhysicalMaterial({
+      color: new THREE.Color(r / 255, g / 255, b / 255),
+      roughness: 0.52, metalness: 0, side: THREE.DoubleSide
+    });
+    const mesh = new THREE.Mesh(geo, mat);
+    mesh.position.y = bottomY + rh / 2 + 0.004;
+    cakeGroup.add(mesh);
+  }
+
+  // Piping
+  function buildPiping(topY, bottomY, radius) {
+    const [pr, pg, pb] = hexToRgb(pipingColor);
+    const mat = new THREE.MeshPhysicalMaterial({
+      color: new THREE.Color(pr / 255, pg / 255, pb / 255),
+      roughness: 0.60, metalness: 0.0,
+      clearcoat: 0.20, clearcoatRoughness: 0.42,
+    });
+
+    // ── Star-cross-section tube ──────────────────────────────────────────────
+    // Builds a BufferGeometry tube where the cross-section is a star shape
+    // (alternating outer/inner radii) producing the ridged look of a star tip.
+    // taperFn(t)→[0,1] scales the tube radius along its length.
+    // twistPerSeg rotates the star frame at each segment (rope effect).
+    function starTubeGeo(curve, segs, starPts, outerR, innerR, taperFn, twistPerSeg) {
+      const SIDES = starPts * 2;       // vertices around one ring
+      const VPR   = SIDES + 1;        // +1 to close the ring
+      const frames = curve.computeFrenetFrames(segs, false);
+      const pos = [], uvs = [], idx = [];
+
+      for (let i = 0; i <= segs; i++) {
+        const t  = i / segs;
+        const p  = curve.getPoint(t);
+        const N  = frames.normals[i], B = frames.binormals[i];
+        const sc = taperFn ? taperFn(t) : 1;
+        const tw = twistPerSeg ? twistPerSeg * i : 0;
+        const cT = Math.cos(tw), sT = Math.sin(tw);
+        // rotate frame by twist angle
+        const Nx = N.x*cT + B.x*sT, Ny = N.y*cT + B.y*sT, Nz = N.z*cT + B.z*sT;
+        const Bx =-N.x*sT + B.x*cT, By =-N.y*sT + B.y*cT, Bz =-N.z*sT + B.z*cT;
+
+        for (let j = 0; j <= SIDES; j++) {
+          const a = (j / SIDES) * Math.PI * 2;
+          const r = (j % 2 === 0 ? outerR : innerR) * sc;
+          const cx = Math.cos(a) * r, cy = Math.sin(a) * r;
+          pos.push(p.x + cx*Nx + cy*Bx, p.y + cx*Ny + cy*By, p.z + cx*Nz + cy*Bz);
+          uvs.push(j / SIDES, t);
+        }
+      }
+      for (let i = 0; i < segs; i++) {
+        for (let j = 0; j < SIDES; j++) {
+          const a = i*VPR+j, b = a+1, c = (i+1)*VPR+j, d = c+1;
+          idx.push(a,c,b, b,c,d);
+        }
+      }
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+      geo.setAttribute('uv',       new THREE.Float32BufferAttribute(uvs, 2));
+      geo.setIndex(idx);
+      geo.computeVertexNormals();
+      return geo;
+    }
+
+    // ── Rosettes ──────────────────────────────────────────────────────────────
+    if (pipingStyle === 'rosettes') {
+      // 8-point star tip spirals inward: the ridges instantly read as real piped icing
+      class RosetteCurve extends THREE.Curve {
+        constructor(ox, oz, oy, r0) { super(); this.ox=ox; this.oz=oz; this.oy=oy; this.r0=r0; }
+        getPoint(t, v=new THREE.Vector3()) {
+          const a = t * Math.PI * 2 * 2.6;          // 2.6 inward turns
+          const r = this.r0 * Math.pow(1-t, 0.56);  // spiral inward
+          const y = this.oy + t * this.r0 * 0.58;   // rise to centre peak
+          return v.set(this.ox + Math.cos(a)*r, y, this.oz + Math.sin(a)*r);
+        }
+      }
+      const rR    = Math.min(0.095, radius * 0.10); // footprint radius
+      const oR    = rR * 0.28, iR = oR * 0.52;      // star outer/inner
+      const ringR = radius * 0.70;
+      const count = Math.max(4, Math.floor((2*Math.PI*ringR) / (rR*2.5)));
+
+      const place = (ox, oz) => {
+        const curve = new RosetteCurve(ox, oz, topY + oR*0.9, rR);
+        // taper: stays wide through most of spiral, thins slightly at the tip
+        const geo = starTubeGeo(curve, 96, 8, oR, iR, t => 0.5 + 0.5*Math.pow(1-t, 0.4));
+        const mesh = new THREE.Mesh(geo, mat);
+        mesh.castShadow = true;
+        cakeGroup.add(mesh);
+        // star-shaped peak at spiral centre (the pulled-up tip)
+        const tip = new THREE.Mesh(new THREE.SphereGeometry(oR*0.80, 8, 8), mat);
+        tip.position.set(ox, topY + rR*0.58 + oR, oz);
+        cakeGroup.add(tip);
+      };
+
+      for (let i = 0; i < count; i++) {
+        const a = (i/count)*Math.PI*2;
+        place(Math.sin(a)*ringR, Math.cos(a)*ringR);
+      }
+      if (radius > 0.55) place(0, 0); // centre rosette on larger tiers
+    }
+
+    // ── Shell border ─────────────────────────────────────────────────────────
+    else if (pipingStyle === 'shells') {
+      // Variable-radius star tube along a forward arc: broad body tapering to a point
+      const shellLen = Math.min(0.155, radius * 0.115);
+      const maxR     = shellLen * 0.23;
+      const spacing  = shellLen * 1.72;
+      const count    = Math.floor((2*Math.PI*radius) / spacing);
+
+      class ShellCurve extends THREE.Curve {
+        constructor(ox, oz, oy, tx, tz) {
+          super(); this.ox=ox; this.oz=oz; this.oy=oy; this.tx=tx; this.tz=tz;
+        }
+        getPoint(t, v=new THREE.Vector3()) {
+          const along  = t * shellLen;
+          const height = shellLen * 0.50 * Math.sin(t * Math.PI);
+          return v.set(this.ox + this.tx*along, this.oy + height, this.oz + this.tz*along);
+        }
+      }
+
+      for (let i = 0; i < count; i++) {
+        const a  = (i/count)*Math.PI*2;
+        const tx = Math.cos(a), tz = -Math.sin(a);                   // tangent
+        const cx = Math.sin(a)*radius, cz = Math.cos(a)*radius;
+        // start shell half-length behind centre so it's centred at this angle
+        const curve = new ShellCurve(cx - tx*shellLen*0.5, cz - tz*shellLen*0.5, bottomY, tx, tz);
+        const geo = starTubeGeo(curve, 40, 6, maxR, maxR*0.58,
+          t => {
+            if (t < 0.12) return t / 0.12;                        // sharp rise at tail
+            if (t < 0.48) return 1.0;                             // full-width body
+            return Math.pow((1-t) / 0.52, 0.50);                  // taper to pointed tip
+          }
+        );
+        const mesh = new THREE.Mesh(geo, mat);
+        mesh.castShadow = true;
+        cakeGroup.add(mesh);
+      }
+    }
+
+    // ── Rope border ──────────────────────────────────────────────────────────
+    else if (pipingStyle === 'rope') {
+      // Twisted 6-point star tube around the top edge.
+      // The cross-section rotates as it travels around the cake → rope-like twist.
+      const twists = Math.round(2*Math.PI*radius * 5.5);
+      class RopeCurve extends THREE.Curve {
+        constructor(r, y, n) { super(); this.r=r; this.y=y; this.n=n; }
+        getPoint(t, v=new THREE.Vector3()) {
+          const a   = t * Math.PI * 2;
+          const bob = Math.sin(t * Math.PI*2*this.n) * 0.016; // gentle sinusoidal weave
+          return v.set(Math.sin(a)*(this.r+bob*0.2), this.y+bob, Math.cos(a)*(this.r+bob*0.2));
+        }
+      }
+      const tubeR = 0.033;
+      const curve  = new RopeCurve(radius + 0.016, topY + tubeR, twists);
+      // twistPerSeg: star rotates by twists full turns over the whole path
+      const segs = twists * 8;
+      const twistPerSeg = (Math.PI*2 * twists) / segs;
+      const geo = starTubeGeo(curve, segs, 6, tubeR, tubeR*0.60, null, twistPerSeg);
+      const mesh = new THREE.Mesh(geo, mat);
+      mesh.castShadow = true;
+      cakeGroup.add(mesh);
+    }
+  }
+
+  // Scene clear and rebuild
+  function clearCake() {
+    tierMeshes = [];
+    while (cakeGroup.children.length) {
+      const obj = cakeGroup.children.pop();
+      obj.geometry?.dispose();
+      if (Array.isArray(obj.material)) obj.material.forEach(m => m.dispose?.());
+      else obj.material?.dispose?.();
+    }
+  }
+
+  function rebuild() {
+    clearCake();
+
+    const boardH = 0.035;
+    const maxR = tiers[0].diameter / 20 * 1.77;
+    let y = boardChk.checked ? boardH - 0.02 : 0;
+
+    if (boardChk.checked) {
+      const bm = new THREE.Mesh(
+        new THREE.CylinderGeometry(maxR + 0.42, maxR + 0.42, boardH, 192),
+        new THREE.MeshPhysicalMaterial({
+          map: foilTexture(), color: 0xffffff, metalness: 0.16, roughness: 0.4, side: THREE.DoubleSide
+        })
+      );
+      bm.position.y = boardH / 2;
+      bm.receiveShadow = true;
+      cakeGroup.add(bm);
+    }
+
+    const tierGeoms = [];
+    for (let i = 0; i < tierCount; i++) {
+      const radius = tiers[i].diameter / 20 * 1.77;
+      const height = tiers[i].height / 12 * 1.44;
+      tierGeoms.push({ radius, height, bottom: y, top: y + height });
+      y += height - 0.035;
+    }
+
+    tierGeoms.forEach((tier, idx) => {
+      const body = new THREE.Mesh(
+        cakeGeometry(tier.radius, tier.height),
+        makeMaterial(butterTexture(false, idx), false)
+      );
+      body.position.y = tier.bottom + tier.height / 2;
+      body.userData.tierIndex = idx;
+      body.castShadow = true;
+      body.receiveShadow = true;
+      cakeGroup.add(body);
+      tierMeshes.push(body);
+
+      const topMat = makeMaterial(butterTexture(true, idx), true);
+
+      if (idx === tierGeoms.length - 1) {
+        const cap = new THREE.Mesh(new THREE.CircleGeometry(tier.radius - 0.02, 192), topMat);
+        cap.rotation.x = -Math.PI / 2;
+        cap.position.y = tier.top - 0.003;
+        cap.userData.tierIndex = idx;
+        cap.receiveShadow = true;
+        cakeGroup.add(cap);
+        tierMeshes.push(cap);
+      } else {
+        const inner = Math.min(tier.radius - 0.05, tierGeoms[idx + 1].radius + 0.015);
+        if (inner < tier.radius - 0.025) {
+          const ring = new THREE.Mesh(new THREE.RingGeometry(inner, tier.radius - 0.02, 192), topMat);
+          ring.rotation.x = -Math.PI / 2;
+          ring.position.y = tier.top - 0.003;
+          ring.userData.tierIndex = idx;
+          ring.receiveShadow = true;
+          cakeGroup.add(ring);
+          tierMeshes.push(ring);
+        }
+      }
+
+      // Per-tier decorations
+      if (dripEnabled) buildDrips(tier.radius, tier.top, tier.bottom);
+      if (pearlsEnabled) buildPearls(tier.bottom, tier.radius);
+      if (ribbonEnabled) buildRibbon(tier.bottom, tier.radius);
+      if (pipingEnabled) buildPiping(tier.top, tier.bottom, tier.radius);
+    });
+
+    // Top-tier-only decorations
+    const top = tierGeoms[tierCount - 1];
+    if (sprinklesEnabled) buildSprinkles(top.top, top.radius - 0.05);
+    if (candlesEnabled) buildCandles(top.top, top.radius - 0.09);
+  }
+
+  // Tier UI
+  function updateTierUI() {
+    tierLabelEl.textContent = tierCount === 1 ? '1 Tier' : `${tierCount} Tiers`;
+    removeTierBtn.disabled = tierCount <= 1;
+    addTierBtn.disabled = tierCount >= 3;
+    targetTierSel.innerHTML = '';
+    for (let i = 0; i < tierCount; i++) {
+      const opt = document.createElement('option');
+      opt.value = i; opt.textContent = `Tier ${i + 1}`;
+      targetTierSel.appendChild(opt);
+    }
+    imageTier = Math.min(imageTier, tierCount - 1);
+    targetTierSel.value = imageTier;
+  }
+
+  function showEditor(idx) {
+    if (idx < 0 || idx >= tierCount) return;
+    selectedTier = idx;
+    tierNameEl.textContent = `Tier ${idx + 1}`;
+    diamInputEl.value = tiers[idx].diameter;
+    heightInputEl.value = tiers[idx].height;
+    floatEditorEl.classList.add('show');
+  }
+
+  function hideEditor() {
+    selectedTier = null;
+    floatEditorEl.classList.remove('show');
+  }
+
+  function setDiameter(v) {
+    if (selectedTier === null) return;
+    tiers[selectedTier].diameter = Math.max(10, Math.min(35, Number(v) || 10));
+    diamInputEl.value = tiers[selectedTier].diameter;
+    rebuild();
+  }
+
+  function setHeight(v) {
+    if (selectedTier === null) return;
+    tiers[selectedTier].height = Math.max(6, Math.min(20, Number(v) || 6));
+    heightInputEl.value = tiers[selectedTier].height;
+    rebuild();
+  }
+
+  // Tier editor events
+  $('closeEditor').addEventListener('click', hideEditor);
+  diamInputEl.addEventListener('change', () => setDiameter(diamInputEl.value));
+  heightInputEl.addEventListener('change', () => setHeight(heightInputEl.value));
+  $('diamMinus').addEventListener('click', () => setDiameter(Number(diamInputEl.value) - 1));
+  $('diamPlus').addEventListener('click', () => setDiameter(Number(diamInputEl.value) + 1));
+  $('heightMinus').addEventListener('click', () => setHeight(Number(heightInputEl.value) - 1));
+  $('heightPlus').addEventListener('click', () => setHeight(Number(heightInputEl.value) + 1));
+
+  addTierBtn.addEventListener('click', () => { tierCount = Math.min(3, tierCount + 1); updateTierUI(); rebuild(); });
+  removeTierBtn.addEventListener('click', () => {
+    tierCount = Math.max(1, tierCount - 1);
+    if (selectedTier !== null && selectedTier >= tierCount) hideEditor();
+    updateTierUI(); rebuild();
+  });
+
+  // View buttons
+  function setSideView() {
+    azimuth = 0; elevation = 0.22; zoomDistance = 11;
+    sideViewBtn.classList.add('active'); topViewBtn.classList.remove('active');
+    setCameraFromState();
+  }
+  function setTopView() {
+    azimuth = 0; elevation = Math.PI / 2 - 0.05; zoomDistance = 11.8;
+    topViewBtn.classList.add('active'); sideViewBtn.classList.remove('active');
+    setCameraFromState();
+  }
+  sideViewBtn.addEventListener('click', setSideView);
+  topViewBtn.addEventListener('click', setTopView);
+  $('zoomIn').addEventListener('click', () => setZoom(zoomDistance - 1));
+  $('zoomOut').addEventListener('click', () => setZoom(zoomDistance + 1));
+
+  // Upload
+  uploadIn.addEventListener('change', () => {
+    const file = uploadIn.files?.[0];
+    if (!file) return;
+    if (!['image/jpeg', 'image/png'].includes(file.type)) {
+      fileNameEl.textContent = 'Please choose a JPG or PNG image';
+      uploadIn.value = '';
+      return;
+    }
+    fileNameEl.textContent = file.name;
+    const reader = new FileReader();
+    reader.onload = e => {
+      const img = new Image();
+      img.onload = () => { uploaded = img; imageTier = Number(targetTierSel.value) || 0; rebuild(); };
+      img.src = e.target.result;
+    };
+    reader.readAsDataURL(file);
+  });
+
+  $('removeImage').addEventListener('click', () => {
+    uploaded = null; uploadIn.value = ''; fileNameEl.textContent = 'No image selected'; rebuild();
+  });
+
+  targetTierSel.addEventListener('change', () => { imageTier = Number(targetTierSel.value); rebuild(); });
+
+  sidePlacementBtn.addEventListener('click', () => {
+    placement = 'side';
+    sidePlacementBtn.classList.add('active'); topPlacementBtn.classList.remove('active'); rebuild();
+  });
+  topPlacementBtn.addEventListener('click', () => {
+    placement = 'top';
+    topPlacementBtn.classList.add('active'); sidePlacementBtn.classList.remove('active'); rebuild();
+  });
+
+  artSizeIn.addEventListener('input', () => { $('artSizeOut').textContent = `${artSizeIn.value}%`; rebuild(); });
+  artAroundIn.addEventListener('input', () => { $('artAroundOut').textContent = `${artAroundIn.value}°`; rebuild(); });
+
+  // Colour swatches
+  root.querySelectorAll('.swatch').forEach(btn => {
+    btn.addEventListener('click', () => {
+      icing = btn.dataset.color;
+      customColorIn.value = icing;
+      root.querySelectorAll('.swatch').forEach(s => s.classList.toggle('active', s === btn));
+      rebuild();
+    });
+  });
+  customColorIn.addEventListener('input', () => { icing = customColorIn.value; rebuild(); });
+
+  // Drip
+  dripToggleChk.addEventListener('change', () => {
+    dripEnabled = dripToggleChk.checked;
+    dripOptionsEl.style.display = dripEnabled ? 'block' : 'none';
+    rebuild();
+  });
+  root.querySelectorAll('.drip-swatch').forEach(btn => {
+    btn.addEventListener('click', () => {
+      dripColor = btn.dataset.dripcolor;
+      $('dripCustomColor').value = dripColor;
+      root.querySelectorAll('.drip-swatch').forEach(b => b.classList.toggle('active', b === btn));
+      rebuild();
+    });
+  });
+  $('dripCustomColor').addEventListener('input', e => { dripColor = e.target.value; rebuild(); });
+
+  // Decorations
+  $('btnSprinkles').addEventListener('click', () => {
+    sprinklesEnabled = !sprinklesEnabled;
+    $('btnSprinkles').classList.toggle('active', sprinklesEnabled);
+    rebuild();
+  });
+
+  $('btnCandles').addEventListener('click', () => {
+    candlesEnabled = !candlesEnabled;
+    $('btnCandles').classList.toggle('active', candlesEnabled);
+    $('candleCountRow').style.display = candlesEnabled ? 'flex' : 'none';
+    rebuild();
+  });
+  $('candleMinus').addEventListener('click', () => {
+    candleCount = Math.max(1, candleCount - 1);
+    $('candleCountLabel').textContent = candleCount;
+    rebuild();
+  });
+  $('candlePlus').addEventListener('click', () => {
+    candleCount = Math.min(12, candleCount + 1);
+    $('candleCountLabel').textContent = candleCount;
+    rebuild();
+  });
+
+  $('btnPearls').addEventListener('click', () => {
+    pearlsEnabled = !pearlsEnabled;
+    $('btnPearls').classList.toggle('active', pearlsEnabled);
+    $('pearlColorRow').style.display = pearlsEnabled ? 'block' : 'none';
+    rebuild();
+  });
+  root.querySelectorAll('[data-pearlcolor]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      pearlColor = btn.dataset.pearlcolor;
+      root.querySelectorAll('[data-pearlcolor]').forEach(b => b.classList.toggle('active', b === btn));
+      rebuild();
+    });
+  });
+
+  $('btnRibbon').addEventListener('click', () => {
+    ribbonEnabled = !ribbonEnabled;
+    $('btnRibbon').classList.toggle('active', ribbonEnabled);
+    $('ribbonColorRow').style.display = ribbonEnabled ? 'block' : 'none';
+    rebuild();
+  });
+  root.querySelectorAll('[data-ribboncolor]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      ribbonColor = btn.dataset.ribboncolor;
+      $('ribbonCustomColor').value = ribbonColor;
+      root.querySelectorAll('[data-ribboncolor]').forEach(b => b.classList.toggle('active', b === btn));
+      rebuild();
+    });
+  });
+  $('ribbonCustomColor').addEventListener('input', e => { ribbonColor = e.target.value; rebuild(); });
+
+  // Piping
+  $('btnPiping').addEventListener('click', () => {
+    pipingEnabled = !pipingEnabled;
+    $('btnPiping').classList.toggle('active', pipingEnabled);
+    $('pipingRow').style.display = pipingEnabled ? 'block' : 'none';
+    rebuild();
+  });
+  function setPipingStyle(s) {
+    pipingStyle = s;
+    ['rosettes', 'shells', 'rope'].forEach(k => {
+      const el = $('piping' + k.charAt(0).toUpperCase() + k.slice(1));
+      if (el) el.classList.toggle('active', k === s);
+    });
+    rebuild();
+  }
+  $('pipingRosettes').addEventListener('click', () => setPipingStyle('rosettes'));
+  $('pipingShells').addEventListener('click', () => setPipingStyle('shells'));
+  $('pipingRope').addEventListener('click', () => setPipingStyle('rope'));
+  root.querySelectorAll('[data-pipingcolor]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      pipingColor = btn.dataset.pipingcolor;
+      $('pipingCustomColor').value = pipingColor;
+      root.querySelectorAll('[data-pipingcolor]').forEach(b => b.classList.toggle('active', b === btn));
+      rebuild();
+    });
+  });
+  $('pipingCustomColor').addEventListener('input', e => { pipingColor = e.target.value; rebuild(); });
+
+  boardChk.addEventListener('change', rebuild);
+
+  // Tier picking
+  function pickTier(clientX, clientY) {
+    const rect = renderer.domElement.getBoundingClientRect();
+    mouseVec.x = ((clientX - rect.left) / rect.width) * 2 - 1;
+    mouseVec.y = -((clientY - rect.top) / rect.height) * 2 + 1;
+    raycaster.setFromCamera(mouseVec, camera);
+    const hits = raycaster.intersectObjects(tierMeshes, false);
+    if (hits.length && Number.isInteger(hits[0].object.userData.tierIndex)) {
+      showEditor(hits[0].object.userData.tierIndex);
+    }
+  }
+
+  // Pointer / touch input
+  const pointers = new Map();
+  let gestureMode = 'none';
+  let rotLast = null;
+  let tapStart = null;
+  let pinchDist0 = 0, pinchZoom0 = 0;
+
+  function getPinchDist() {
+    const pts = [...pointers.values()];
+    return pts.length === 2 ? Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y) : 0;
+  }
+
+  renderer.domElement.addEventListener('pointerdown', e => {
+    e.preventDefault();
+    renderer.domElement.setPointerCapture(e.pointerId);
+    pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    renderer.domElement.classList.add('dragging');
+    if (pointers.size === 1) {
+      gestureMode = 'rotate';
+      rotLast = { x: e.clientX, y: e.clientY };
+      tapStart = { x: e.clientX, y: e.clientY, t: performance.now() };
+    } else if (pointers.size === 2) {
+      gestureMode = 'pinch'; rotLast = null; tapStart = null;
+      pinchDist0 = getPinchDist(); pinchZoom0 = zoomDistance;
+    }
+  });
+
+  renderer.domElement.addEventListener('pointermove', e => {
+    if (!pointers.has(e.pointerId)) return;
+    e.preventDefault();
+    pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (gestureMode === 'pinch' && pointers.size === 2) {
+      const d = getPinchDist();
+      if (d && pinchDist0) setZoom(pinchZoom0 / (d / pinchDist0));
+    } else if (gestureMode === 'rotate' && pointers.size === 1 && rotLast) {
+      const dx = e.clientX - rotLast.x, dy = e.clientY - rotLast.y;
+      if (tapStart && Math.hypot(e.clientX - tapStart.x, e.clientY - tapStart.y) > 7) tapStart = null;
+      azimuth -= dx * 0.011; elevation += dy * 0.0085;
+      rotLast = { x: e.clientX, y: e.clientY };
+      setCameraFromState();
+    }
+  });
+
+  function endPointer(e) {
+    const wasTap = gestureMode === 'rotate' && pointers.size === 1 && tapStart &&
+      Math.hypot(e.clientX - tapStart.x, e.clientY - tapStart.y) <= 7 &&
+      performance.now() - tapStart.t < 450;
+    pointers.delete(e.pointerId);
+    if (wasTap) pickTier(e.clientX, e.clientY);
+    if (pointers.size === 0) {
+      gestureMode = 'none'; rotLast = null; tapStart = null;
+      pinchDist0 = 0; pinchZoom0 = 0;
+      renderer.domElement.classList.remove('dragging');
+    }
+  }
+
+  renderer.domElement.addEventListener('pointerup', endPointer);
+  renderer.domElement.addEventListener('pointercancel', endPointer);
+  renderer.domElement.addEventListener('wheel', e => {
+    e.preventDefault();
+    setZoom(zoomDistance + Math.sign(e.deltaY) * 0.75);
+  }, { passive: false });
+
+  // Resize
+  function resize() {
+    const w = host.clientWidth;
+    const h = window.innerWidth <= 460 ? 540 : 590;
+    renderer.setSize(w, h, false);
+    camera.aspect = w / h;
+    camera.updateProjectionMatrix();
+  }
+  window.addEventListener('resize', resize);
+
+  // Init
+  resize();
+  updateTierUI();
+  rebuild();
+  setSideView();
+
+  function animate() {
+    requestAnimationFrame(animate);
+    renderer.render(scene, camera);
+  }
+  animate();
+}
+</script>
+</section>
+</body>
+</html>

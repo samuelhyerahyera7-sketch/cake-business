@@ -1,1395 +1,704 @@
-<!doctype html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>360° Cake Visualiser</title>
-<script src="https://cdn.tailwindcss.com"></script>
+<title>VELVET</title>
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,600;1,300;1,400;1,600&family=DM+Sans:opsz,wght@9..40,400;9..40,500&display=swap">
+
 <style>
-:root{
-  --viz-border:#e5e7eb;
-  --viz-card:#ffffff;
-  --viz-text:#222;
-  --viz-muted:#6b7280;
-  --viz-accent:#111827;
-  --viz-accent-text:#fff;
-  --viz-accent-bg:#f3f4f6;
-  --viz-accent-bg-subtle:#f9fafb;
+/* ── Tokens ──────────────────────────────────────── */
+:root {
+  --ivory:    #FDFAF5;
+  --cream:    #F3EBE0;
+  --white:    #FFFFFF;
+  --choc:     #1A0E06;
+  --mid:      #8C7060;
+  --sand:     #D8C8B4;
+  --brand:    #5C3018;
+  --espresso: #110804;
+  --r:        4px;
 }
-body{margin:0;padding:18px;background:#fff;color:#222;font-family:Arial,Helvetica,sans-serif}
-.form-check{display:flex;align-items:center;gap:8px}
-</style>
-</head>
-<body>
-<section id="cake360Stable" class="w-full">
-<style>
-#cake360Stable *{box-sizing:border-box}
-#cake360Stable .viewer{position:relative;height:590px;overflow:hidden;border:1px solid var(--viz-border);border-radius:20px;background:radial-gradient(circle at 50% 27%,#fff 0%,#f7f4ef 64%,#e8e3dd 100%);touch-action:none;overscroll-behavior:contain}
-#cake360Stable #host,#cake360Stable #host canvas{width:100%;height:100%;display:block;touch-action:none;overscroll-behavior:none;user-select:none;-webkit-user-select:none}
-#cake360Stable #host canvas{cursor:grab}
-#cake360Stable #host canvas.dragging{cursor:grabbing}
-#cake360Stable .glass{border:1px solid rgba(0,0,0,.08);background:rgba(255,255,255,.46);backdrop-filter:blur(10px);color:#292929}
-#cake360Stable .topbar{position:absolute;left:11px;top:11px;z-index:8;display:flex;gap:5px;align-items:center}
-#cake360Stable .pill{height:32px;border-radius:9px;padding:0 9px;font-size:11px;display:flex;align-items:center;justify-content:center}
-#cake360Stable .pill.active{background:rgba(255,255,255,.83);border-color:rgba(0,0,0,.13)}
-#cake360Stable .tiers{height:32px;border-radius:9px;display:flex;align-items:center;overflow:hidden}
-#cake360Stable .tiers button{width:23px;height:32px;border:0;background:transparent;padding:0;font-size:15px;color:#292929}
-#cake360Stable .tiers button:disabled{opacity:.25}
-#cake360Stable .tiers span{min-width:43px;text-align:center;font-size:10px}
-#cake360Stable .zoom{position:absolute;right:11px;top:11px;z-index:8;display:flex;flex-direction:column;gap:5px}
-#cake360Stable .zoom button{width:33px;height:33px;border-radius:9px;padding:0;font-size:18px}
-#cake360Stable .angle{position:absolute;left:11px;top:51px;z-index:4;padding:4px 7px;border-radius:8px;font-size:9px;pointer-events:none}
-#cake360Stable .hint{position:absolute;left:50%;bottom:9px;transform:translateX(-50%);z-index:4;padding:5px 9px;border-radius:999px;background:rgba(25,25,25,.5);backdrop-filter:blur(6px);color:#fff;font-size:9px;white-space:nowrap;pointer-events:none}
-#cake360Stable .float-editor{position:absolute;left:11px;bottom:42px;z-index:8;display:none;flex-direction:column;gap:4px;align-items:flex-start}
-#cake360Stable .float-editor.show{display:flex}
-#cake360Stable .float-head{display:flex;gap:4px}
-#cake360Stable .tiny-chip{height:27px;padding:0 8px;border-radius:8px;font-size:10px;display:flex;align-items:center}
-#cake360Stable .tiny-close{width:27px;height:27px;border-radius:8px;padding:0;font-size:14px}
-#cake360Stable .measure{display:flex;gap:4px;align-items:center}
-#cake360Stable .measure-label{height:27px;min-width:53px;padding:0 7px;border-radius:8px;font-size:9px;display:flex;align-items:center}
-#cake360Stable .number-wrap{height:27px;border-radius:8px;display:flex;align-items:center;overflow:hidden}
-#cake360Stable .number-wrap button{width:23px;height:27px;border:0;background:transparent;padding:0;font-size:14px;color:#292929}
-#cake360Stable .number-input{width:43px;height:25px;border:0;background:transparent;text-align:right;padding:0 2px;font-size:10px;color:#292929;appearance:textfield}
-#cake360Stable .number-input::-webkit-inner-spin-button,#cake360Stable .number-input::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
-#cake360Stable .unit{padding-right:6px;font-size:9px;color:#555}
-#cake360Stable .side{display:flex;flex-direction:column;gap:13px}
-#cake360Stable .group{border:1px solid var(--viz-border);border-radius:14px;padding:13px;background:var(--viz-card)}
-#cake360Stable .group h2{font-size:14px;font-weight:500;margin:0 0 10px}
-#cake360Stable .swatches{display:flex;gap:7px;flex-wrap:wrap;align-items:center}
-#cake360Stable .swatch{width:31px;height:31px;border-radius:50%;border:2px solid rgba(100,100,100,.2);cursor:pointer}
-#cake360Stable .swatch.active{outline:2px solid rgba(0,0,0,.22);outline-offset:2px}
-#cake360Stable .placement{display:grid;grid-template-columns:1fr 1fr;gap:7px}
-#cake360Stable .side-btn{height:36px;border:1px solid var(--viz-border);background:var(--viz-card);border-radius:10px;font-size:12px;cursor:pointer}
-#cake360Stable .side-btn.active{background:var(--viz-accent);color:var(--viz-accent-text);border-color:var(--viz-accent)}
-#cake360Stable .range-head{display:flex;justify-content:space-between;gap:8px;font-size:11px}
-#cake360Stable .file-box{border:1px dashed rgba(0,0,0,.18);border-radius:12px;padding:10px;background:rgba(255,255,255,.35)}
-#cake360Stable .file-name{margin-top:6px;font-size:10px;color:#666;word-break:break-all}
-#cake360Stable .remove-image{width:100%;height:32px;border:1px solid var(--viz-border);background:var(--viz-card);border-radius:9px;font-size:11px;cursor:pointer}
-#cake360Stable .dec-grid{display:grid;grid-template-columns:1fr 1fr;gap:6px}
-#cake360Stable .dec-btn{height:34px;border:1px solid var(--viz-border);background:var(--viz-card);border-radius:10px;font-size:11px;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:3px}
-#cake360Stable .dec-btn.active{background:var(--viz-accent);color:var(--viz-accent-text);border-color:var(--viz-accent)}
-#cake360Stable .drip-colors{display:flex;gap:7px;flex-wrap:wrap;align-items:center;margin-top:8px}
-#cake360Stable .drip-swatch{width:26px;height:26px;border-radius:50%;border:2px solid rgba(100,100,100,.2);cursor:pointer}
-#cake360Stable .drip-swatch.active{outline:2px solid rgba(0,0,0,.22);outline-offset:2px}
-#cake360Stable .candle-row{display:flex;gap:6px;align-items:center;margin-top:8px}
-#cake360Stable .candle-count{display:flex;gap:3px;align-items:center;border:1px solid var(--viz-border);border-radius:8px;overflow:hidden;height:28px;background:var(--viz-card)}
-#cake360Stable .candle-count button{width:22px;height:28px;border:0;background:transparent;font-size:14px;color:#292929;cursor:pointer}
-#cake360Stable .candle-count span{min-width:28px;text-align:center;font-size:11px}
-#cake360Stable .mini-swatches{display:flex;gap:5px;flex-wrap:wrap;margin-top:6px}
-#cake360Stable .mini-swatch{width:22px;height:22px;border-radius:50%;border:2px solid rgba(100,100,100,.2);cursor:pointer}
-#cake360Stable .mini-swatch.active{outline:2px solid rgba(0,0,0,.22);outline-offset:2px}
-#cake360Stable .subsection{margin-top:8px;padding-top:8px;border-top:1px solid var(--viz-border)}
-#cake360Stable .sub-label{font-size:10px;color:#555;margin-bottom:5px}
-@media(max-width:460px){
- #cake360Stable .viewer{height:540px}
- #cake360Stable .topbar{left:8px;top:8px}
- #cake360Stable .zoom{right:8px;top:47px}
- #cake360Stable .angle{left:8px;top:47px}
- #cake360Stable .float-editor{left:8px;bottom:39px}
+@media(prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){
+    --ivory:#110C08;--cream:#1C1208;--white:#1A1008;
+    --choc:#F0E4D4;--mid:#9C8070;--sand:#3A2818;
+    --brand:#C8A070;
+  }
+}
+:root[data-theme="dark"]{
+  --ivory:#110C08;--cream:#1C1208;--white:#1A1008;
+  --choc:#F0E4D4;--mid:#9C8070;--sand:#3A2818;--brand:#C8A070;
+}
+
+/* ── Reset ───────────────────────────────────────── */
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+html{scroll-behavior:smooth}
+body{font-family:'DM Sans',system-ui,sans-serif;background:var(--ivory);color:var(--choc);font-size:15px;line-height:1.6;-webkit-font-smoothing:antialiased}
+a{color:inherit;text-decoration:none}
+button{cursor:pointer;border:none;background:none;font:inherit}
+
+/* ── Global ──────────────────────────────────────── */
+.wrap{max-width:1320px;margin:0 auto;padding:0 40px}
+.display{font-family:'Cormorant Garamond',Georgia,serif;font-weight:300;line-height:1.04;text-wrap:balance}
+.lbl{font-size:10.5px;letter-spacing:.18em;text-transform:uppercase;font-weight:500;color:var(--mid)}
+
+/* ── NAV ─────────────────────────────────────────── */
+.nav{
+  position:fixed;top:0;left:0;right:0;z-index:300;
+  height:64px;display:flex;align-items:center;
+  background:rgba(253,250,245,.94);
+  backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);
+  border-bottom:1px solid transparent;
+  transition:border-color .3s;
+}
+.nav.scrolled{border-bottom-color:var(--sand)}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]) .nav{background:rgba(17,12,8,.94)}}
+:root[data-theme="dark"] .nav{background:rgba(17,12,8,.94)}
+.nav-inner{display:flex;align-items:center;width:100%;max-width:1320px;margin:0 auto;padding:0 40px}
+.nav-links-left{display:flex;gap:28px;list-style:none;flex:1}
+.nav-links-right{display:flex;gap:28px;list-style:none;flex:1;justify-content:flex-end}
+.nav-links-left a,.nav-links-right a{
+  font-size:12px;font-weight:500;letter-spacing:.08em;text-transform:uppercase;
+  color:var(--mid);transition:color .18s
+}
+.nav-links-left a:hover,.nav-links-right a:hover{color:var(--choc)}
+.nav-logo{
+  font-family:'Cormorant Garamond',Georgia,serif;
+  font-size:21px;font-weight:600;letter-spacing:.2em;text-transform:uppercase;
+  color:var(--choc);flex-shrink:0;margin:0 48px
+}
+.nav-actions{display:flex;align-items:center;gap:4px}
+.nav-icon{width:38px;height:38px;display:flex;align-items:center;justify-content:center;border-radius:50%;color:var(--mid);transition:background .18s,color .18s;position:relative}
+.nav-icon:hover{background:var(--cream);color:var(--choc)}
+.badge{position:absolute;top:7px;right:7px;width:7px;height:7px;border-radius:50%;background:var(--brand);display:none}
+.badge.on{display:block}
+.nav-order{
+  margin-left:12px;border:1px solid var(--choc);border-radius:var(--r);
+  padding:8px 20px;font-size:12px;font-weight:500;letter-spacing:.06em;text-transform:uppercase;
+  color:var(--choc);transition:background .18s,color .18s
+}
+.nav-order:hover{background:var(--choc);color:var(--ivory)}
+
+/* ── HERO ────────────────────────────────────────── */
+.hero{
+  min-height:100vh;padding-top:64px;
+  display:grid;grid-template-columns:1fr 1fr;
+  background:var(--ivory);overflow:hidden
+}
+.hero-left{
+  display:flex;flex-direction:column;justify-content:flex-end;
+  padding:72px 56px 72px 40px;position:relative
+}
+.hero-right{
+  background:var(--cream);position:relative;overflow:hidden;
+  display:flex;align-items:flex-end;justify-content:flex-start;padding:32px
+}
+.hero-eyebrow{color:var(--mid);margin-bottom:28px}
+.hero-h{
+  font-size:clamp(52px,6.8vw,110px);
+  letter-spacing:-.02em;
+  margin-bottom:32px;
+  color:var(--choc)
+}
+.hero-h em{font-style:italic;font-weight:300}
+.hero-p{
+  font-size:15px;color:var(--mid);line-height:1.78;
+  max-width:380px;margin-bottom:44px
+}
+.hero-ctas{display:flex;align-items:center;gap:24px;flex-wrap:wrap}
+.btn-dark{
+  background:var(--choc);color:var(--ivory);
+  border-radius:var(--r);padding:15px 32px;font-size:13px;font-weight:500;letter-spacing:.04em;
+  display:inline-flex;align-items:center;gap:9px;transition:opacity .18s
+}
+.btn-dark:hover{opacity:.78}
+.btn-text{
+  font-size:13px;font-weight:500;letter-spacing:.04em;
+  color:var(--brand);border-bottom:1px solid currentColor;padding-bottom:1px;
+  display:inline-flex;align-items:center;gap:6px;transition:opacity .18s
+}
+.btn-text:hover{opacity:.7}
+.hero-scroll{
+  position:absolute;bottom:32px;left:40px;
+  display:flex;align-items:center;gap:10px;
+  font-size:10.5px;letter-spacing:.14em;text-transform:uppercase;color:var(--sand)
+}
+.hero-scroll-line{width:40px;height:1px;background:var(--sand)}
+.hero-img-ph{
+  position:absolute;inset:0;
+  display:flex;align-items:center;justify-content:center;
+  background:var(--cream)
+}
+.hero-img-ph canvas{position:absolute;inset:0;width:100%;height:100%}
+.hero-img-label{
+  font-size:11px;letter-spacing:.09em;text-transform:uppercase;
+  color:rgba(140,112,96,.4);position:relative;z-index:1
+}
+.hero-badge{
+  position:relative;z-index:2;background:var(--choc);color:var(--ivory);
+  border-radius:2px;padding:6px 12px;font-size:10px;font-weight:500;letter-spacing:.07em;text-transform:uppercase
+}
+
+/* ── MARQUEE ─────────────────────────────────────── */
+.marquee{background:var(--choc);color:var(--ivory);padding:13px 0;overflow:hidden;white-space:nowrap}
+.marquee-track{display:inline-flex;animation:marquee 22s linear infinite}
+@keyframes marquee{from{transform:translateX(0)}to{transform:translateX(-50%)}}
+.marquee-item{font-size:11px;letter-spacing:.15em;text-transform:uppercase;padding:0 28px;opacity:.75}
+.marquee-sep{opacity:.3}
+
+/* ── SECTION ─────────────────────────────────────── */
+.sec{padding:100px 0}
+.sec-cream{background:var(--cream)}
+.sec-dark{background:var(--espresso);color:var(--ivory)}
+.sec-hd{margin-bottom:56px}
+.sec-hd .lbl{margin-bottom:14px;display:block}
+.sec-title{font-size:clamp(34px,3.8vw,60px);letter-spacing:-.01em}
+.sec-sub{font-size:14px;color:var(--mid);max-width:440px;line-height:1.78;margin-top:12px}
+
+/* ── PRODUCTS ────────────────────────────────────── */
+.pgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:0}
+.pcard{display:block;cursor:pointer;position:relative}
+.pcard-inner{padding:28px 28px 32px;border-top:1px solid var(--sand)}
+.pimg{
+  aspect-ratio:4/5;overflow:hidden;position:relative;
+  display:flex;align-items:center;justify-content:center
+}
+.pimg-bg{position:absolute;inset:0;transition:transform .5s cubic-bezier(.25,.46,.45,.94)}
+.pcard:hover .pimg-bg{transform:scale(1.04)}
+.pimg-text{position:relative;z-index:1;font-size:10.5px;letter-spacing:.08em;text-transform:uppercase;color:rgba(140,112,96,.45)}
+.pname{font-family:'Cormorant Garamond',Georgia,serif;font-size:22px;font-weight:400;margin-bottom:4px}
+.pdesc{font-size:12.5px;color:var(--mid);margin-bottom:14px;line-height:1.55}
+.pfoot{display:flex;align-items:center;justify-content:space-between}
+.pprice{font-size:14px;font-weight:500;font-variant-numeric:tabular-nums}
+.padd{
+  width:32px;height:32px;border:1px solid var(--sand);border-radius:50%;
+  display:flex;align-items:center;justify-content:center;font-size:18px;
+  color:var(--mid);transition:background .18s,border-color .18s,color .18s
+}
+.pcard:hover .padd{background:var(--choc);border-color:var(--choc);color:var(--ivory)}
+.pbadge{
+  position:absolute;top:16px;left:16px;z-index:2;
+  background:var(--ivory);color:var(--choc);
+  font-size:9.5px;font-weight:500;letter-spacing:.07em;text-transform:uppercase;
+  padding:4px 9px;border-radius:2px
+}
+/* 3-col grid borders */
+.pgrid .pcard:nth-child(n+4) .pimg{border-top:1px solid var(--sand)}
+.pgrid .pcard:nth-child(3n+2){border-left:1px solid var(--sand);border-right:1px solid var(--sand)}
+
+/* ── FEATURE (360) ───────────────────────────────── */
+.feature{display:grid;grid-template-columns:1fr 1fr;min-height:640px}
+.feature-text{
+  background:var(--cream);
+  display:flex;flex-direction:column;justify-content:center;
+  padding:80px 64px 80px 40px
+}
+.feature-title{font-size:clamp(36px,4vw,64px);letter-spacing:-.01em;margin:14px 0 20px;color:var(--choc)}
+.feature-title em{font-style:italic}
+.feature-sub{font-size:14px;color:var(--mid);line-height:1.78;max-width:380px;margin-bottom:36px}
+.feature-list{display:flex;flex-direction:column;gap:11px;margin-bottom:40px}
+.feature-item{display:flex;align-items:flex-start;gap:12px;font-size:13.5px;color:var(--choc)}
+.feature-tick{width:16px;height:16px;border:1px solid var(--sand);border-radius:50%;display:flex;align-items:center;justify-content:center;flex-shrink:0;margin-top:2px}
+.feature-tick svg{width:8px;height:8px}
+.feature-canvas{background:var(--espresso);position:relative;overflow:hidden}
+.feature-canvas canvas{display:block;width:100%;height:100%;position:absolute;inset:0}
+.feature-launch{
+  position:absolute;bottom:28px;right:28px;z-index:2;
+  background:var(--ivory);color:var(--choc);
+  border-radius:var(--r);padding:12px 22px;font-size:12.5px;font-weight:500;letter-spacing:.04em;
+  display:flex;align-items:center;gap:8px;transition:opacity .18s
+}
+.feature-launch:hover{opacity:.8}
+
+/* ── CRAFT ───────────────────────────────────────── */
+.craft-grid{display:grid;grid-template-columns:repeat(3,1fr);border-top:1px solid var(--sand)}
+.craft-item{padding:52px 40px 52px 0;border-right:1px solid var(--sand)}
+.craft-item:last-child{border-right:none;padding-right:0}
+.craft-item:first-child{padding-left:0}
+.craft-n{
+  font-family:'Cormorant Garamond',Georgia,serif;font-size:56px;font-weight:300;
+  color:var(--sand);line-height:1;margin-bottom:24px;font-variant-numeric:tabular-nums
+}
+.craft-title{font-family:'Cormorant Garamond',Georgia,serif;font-size:24px;font-weight:400;margin-bottom:10px}
+.craft-desc{font-size:13.5px;color:var(--mid);line-height:1.72}
+
+/* ── TESTIMONIALS ────────────────────────────────── */
+.tgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:0;border-top:1px solid var(--sand)}
+.tcard{padding:48px 36px 48px 0;border-right:1px solid var(--sand)}
+.tcard:last-child{border-right:none}
+.tcard:first-child{padding-left:0}
+.tmark{
+  font-family:'Cormorant Garamond',Georgia,serif;font-size:72px;font-weight:300;
+  color:var(--sand);line-height:.7;margin-bottom:20px;display:block
+}
+.tquote{font-family:'Cormorant Garamond',Georgia,serif;font-size:19px;font-weight:300;font-style:italic;line-height:1.6;margin-bottom:24px;color:var(--choc)}
+.tauthor-name{font-size:13px;font-weight:500}
+.tauthor-detail{font-size:12px;color:var(--mid);margin-top:2px}
+
+/* ── NEWSLETTER ──────────────────────────────────── */
+.nl{background:var(--espresso);color:var(--ivory);padding:100px 0;text-align:center}
+.nl-title{font-size:clamp(32px,4vw,58px);letter-spacing:-.01em;color:var(--ivory);margin:12px 0 14px}
+.nl-sub{font-size:14px;color:rgba(240,228,212,.5);margin-bottom:36px}
+.nl-form{display:flex;max-width:440px;margin:0 auto;gap:0}
+.nl-in{
+  flex:1;background:rgba(253,250,245,.07);border:1px solid rgba(253,250,245,.16);
+  border-right:none;border-radius:var(--r) 0 0 var(--r);
+  padding:14px 18px;font:inherit;font-size:14px;color:var(--ivory);outline:none;
+  transition:border-color .18s
+}
+.nl-in::placeholder{color:rgba(253,250,245,.3)}
+.nl-in:focus{border-color:rgba(253,250,245,.35)}
+.nl-btn{
+  background:var(--ivory);color:var(--choc);border-radius:0 var(--r) var(--r) 0;
+  padding:14px 28px;font-size:13px;font-weight:500;letter-spacing:.04em;
+  white-space:nowrap;transition:opacity .18s
+}
+.nl-btn:hover{opacity:.85}
+
+/* ── FOOTER ──────────────────────────────────────── */
+.footer{background:var(--espresso);padding:60px 0 32px;border-top:1px solid rgba(253,250,245,.06)}
+.footer-top{display:grid;grid-template-columns:2.2fr 1fr 1fr 1fr;gap:44px;padding-bottom:48px;border-bottom:1px solid rgba(253,250,245,.07);margin-bottom:28px}
+.footer-brand{font-family:'Cormorant Garamond',Georgia,serif;font-size:18px;font-weight:600;letter-spacing:.15em;text-transform:uppercase;color:var(--ivory);margin-bottom:14px}
+.footer-about{font-size:13px;color:rgba(240,228,212,.45);line-height:1.72;max-width:240px}
+.footer-col h5{font-size:10px;letter-spacing:.15em;text-transform:uppercase;font-weight:500;color:rgba(240,228,212,.3);margin-bottom:18px}
+.flinks{list-style:none;display:flex;flex-direction:column;gap:10px}
+.flinks a{font-size:13px;color:rgba(240,228,212,.5);transition:color .18s}
+.flinks a:hover{color:var(--ivory)}
+.footer-btm{display:flex;align-items:center;justify-content:space-between;font-size:11.5px;color:rgba(240,228,212,.3)}
+.footer-social{display:flex;gap:22px}
+.footer-social a{color:rgba(240,228,212,.35);transition:color .18s;font-size:11.5px;letter-spacing:.04em}
+.footer-social a:hover{color:rgba(240,228,212,.7)}
+
+/* ── TOAST ───────────────────────────────────────── */
+.toast{position:fixed;bottom:28px;left:50%;transform:translateX(-50%) translateY(80px);background:var(--choc);color:var(--ivory);border-radius:4px;padding:12px 24px;font-size:13.5px;pointer-events:none;transition:transform .3s cubic-bezier(.34,1.56,.64,1);z-index:500;white-space:nowrap}
+.toast.on{transform:translateX(-50%) translateY(0)}
+
+/* ── RESPONSIVE ──────────────────────────────────── */
+@media(max-width:1024px){
+  .pgrid{grid-template-columns:repeat(2,1fr)}
+  .pgrid .pcard:nth-child(3n+2){border-left:none;border-right:none}
+  .pgrid .pcard:nth-child(2n){border-left:1px solid var(--sand)}
+  .craft-grid,.tgrid{grid-template-columns:1fr}
+  .craft-item,.tcard{border-right:none;border-bottom:1px solid var(--sand);padding:40px 0}
+  .footer-top{grid-template-columns:1fr 1fr}
+}
+@media(max-width:768px){
+  .wrap{padding:0 20px}
+  .nav-inner{padding:0 20px}
+  .hero{grid-template-columns:1fr;min-height:auto}
+  .hero-left{padding:40px 20px 56px}
+  .hero-right{min-height:60vw}
+  .feature{grid-template-columns:1fr}
+  .feature-text{padding:56px 20px}
+  .feature-canvas{min-height:340px}
+  .pgrid{grid-template-columns:1fr}
+  .pgrid .pcard:nth-child(2n){border-left:none}
+  .footer-top{grid-template-columns:1fr}
+  .footer-btm{flex-direction:column;gap:10px;text-align:center}
+  .nav-links-left,.nav-links-right,.nav-order{display:none}
+  .nl-form{flex-direction:column}
+  .nl-in{border-right:1px solid rgba(253,250,245,.16);border-radius:var(--r)}
+  .nl-btn{border-radius:var(--r);margin-top:8px}
 }
 </style>
 
-<div class="grid gap-5 md:grid-cols-[1.5fr_.8fr]">
-  <div>
-    <div class="viewer">
-      <div id="host" aria-label="Interactive 360 degree cake visualiser"></div>
+<!-- NAV -->
+<header class="nav" id="nav">
+  <div class="nav-inner">
+    <nav aria-label="Primary left"><ul class="nav-links-left">
+      <li><a href="#collection">Collection</a></li>
+      <li><a href="#designer">360° Designer</a></li>
+      <li><a href="#craft">Our Craft</a></li>
+    </ul></nav>
 
-      <div class="topbar">
-        <button id="sideView" class="pill glass active" type="button">Side</button>
-        <button id="topView" class="pill glass" type="button">Top</button>
-        <div class="tiers glass">
-          <button id="removeTier" type="button">&#8722;</button>
-          <span id="tierLabel">1 Tier</span>
-          <button id="addTier" type="button">+</button>
-        </div>
-      </div>
+    <a href="#" class="nav-logo">Velvet</a>
 
-      <div id="angle" class="angle glass">Side · 0°</div>
+    <nav aria-label="Primary right"><ul class="nav-links-right">
+      <li><a href="#occasions">Occasions</a></li>
+      <li><a href="#about">Story</a></li>
+      <li><a href="#contact">Contact</a></li>
+    </ul></nav>
 
-      <div class="zoom">
-        <button id="zoomIn" class="glass" type="button">+</button>
-        <button id="zoomOut" class="glass" type="button">&#8722;</button>
-      </div>
-
-      <div id="floatEditor" class="float-editor">
-        <div class="float-head">
-          <div id="tierName" class="tiny-chip glass">Tier 1</div>
-          <button id="closeEditor" class="tiny-close glass" type="button">&#215;</button>
-        </div>
-        <div class="measure">
-          <div class="measure-label glass">Diameter</div>
-          <div class="number-wrap glass">
-            <button id="diamMinus" type="button">&#8722;</button>
-            <input id="diamInput" class="number-input" type="number" min="10" max="35" value="20">
-            <span class="unit">cm</span>
-            <button id="diamPlus" type="button">+</button>
-          </div>
-        </div>
-        <div class="measure">
-          <div class="measure-label glass">Height</div>
-          <div class="number-wrap glass">
-            <button id="heightMinus" type="button">&#8722;</button>
-            <input id="heightInput" class="number-input" type="number" min="6" max="20" value="12">
-            <span class="unit">cm</span>
-            <button id="heightPlus" type="button">+</button>
-          </div>
-        </div>
-      </div>
-
-      <div id="hint" class="hint">Drag to rotate &middot; scroll to zoom &middot; tap tier to edit</div>
+    <div class="nav-actions">
+      <button class="nav-icon" aria-label="Search">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>
+      </button>
+      <button class="nav-icon" id="cartBtn" onclick="openCart()" aria-label="Cart">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z"/><line x1="3" y1="6" x2="21" y2="6"/><path d="M16 10a4 4 0 0 1-8 0"/></svg>
+        <span class="badge" id="badge"></span>
+      </button>
+      <a href="#collection" class="nav-order">Order</a>
     </div>
   </div>
+</header>
 
-  <div class="side">
-
-    <!-- Icing colour -->
-    <div class="group">
-      <h2>Icing colour</h2>
-      <div class="swatches">
-        <button class="swatch active" data-color="#f1e7d8" style="background:#f1e7d8" type="button" title="Vanilla cream"></button>
-        <button class="swatch" data-color="#efb8c5" style="background:#efb8c5" type="button" title="Blush pink"></button>
-        <button class="swatch" data-color="#b8d0e6" style="background:#b8d0e6" type="button" title="Baby blue"></button>
-        <button class="swatch" data-color="#c9dbbb" style="background:#c9dbbb" type="button" title="Sage green"></button>
-        <button class="swatch" data-color="#d7b491" style="background:#d7b491" type="button" title="Caramel"></button>
-        <button class="swatch" data-color="#f8f8f6" style="background:#f8f8f6;border-color:#ccc" type="button" title="White"></button>
-        <button class="swatch" data-color="#2d1a0e" style="background:#2d1a0e" type="button" title="Dark chocolate"></button>
-        <input id="customColor" type="color" value="#f1e7d8" class="h-8 w-8 rounded-full border-2 p-0 cursor-pointer" style="border-color:rgba(100,100,100,.2)">
-      </div>
+<!-- HERO -->
+<section class="hero">
+  <div class="hero-left">
+    <p class="lbl hero-eyebrow">Handcrafted · Fresh to order</p>
+    <h1 class="display hero-h">
+      Made with<br>
+      <em>intention,</em><br>
+      shared with joy.
+    </h1>
+    <p class="hero-p">Every Velvet cake is baked to your exact specification. Choose from our collection or design your own in 360° — and receive it within 48 hours.</p>
+    <div class="hero-ctas">
+      <a href="#collection" class="btn-dark">
+        Shop the collection
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
+      </a>
+      <a href="/visualiser.html" target="_blank" class="btn-text">
+        Launch 360° designer
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
+      </a>
     </div>
-
-    <!-- Drip -->
-    <div class="group">
-      <div style="display:flex;justify-content:space-between;align-items:center">
-        <h2 style="margin:0">Drip</h2>
-        <label style="display:flex;align-items:center;gap:6px;font-size:12px;cursor:pointer">
-          <input id="dripToggle" type="checkbox">
-          Enable
-        </label>
-      </div>
-      <div id="dripOptions" style="display:none">
-        <div class="sub-label" style="margin-top:8px">Drip colour</div>
-        <div class="drip-colors">
-          <button class="drip-swatch active" data-dripcolor="#2a0e00" style="background:#2a0e00" type="button" title="Dark chocolate"></button>
-          <button class="drip-swatch" data-dripcolor="#6b3c18" style="background:#6b3c18" type="button" title="Milk chocolate"></button>
-          <button class="drip-swatch" data-dripcolor="#f5ede0" style="background:#f5ede0;border-color:#bbb" type="button" title="White chocolate"></button>
-          <button class="drip-swatch" data-dripcolor="#c88a0a" style="background:#c88a0a" type="button" title="Caramel"></button>
-          <button class="drip-swatch" data-dripcolor="#c8355a" style="background:#c8355a" type="button" title="Strawberry"></button>
-          <input id="dripCustomColor" type="color" value="#2a0e00" class="h-7 w-7 rounded-full border-2 p-0 cursor-pointer" style="border-color:rgba(100,100,100,.2)">
-        </div>
-      </div>
+    <div class="hero-scroll" aria-hidden="true">
+      <span class="hero-scroll-line"></span>
+      Scroll to explore
     </div>
-
-    <!-- Decorations -->
-    <div class="group">
-      <h2>Decorations</h2>
-      <div class="dec-grid">
-        <button id="btnSprinkles" class="dec-btn" type="button">&#127874; Sprinkles</button>
-        <button id="btnCandles" class="dec-btn" type="button">&#128305; Candles</button>
-        <button id="btnPearls" class="dec-btn" type="button">&#9898; Pearls</button>
-        <button id="btnRibbon" class="dec-btn" type="button">&#127872; Ribbon</button>
-        <button id="btnPiping" class="dec-btn" type="button" style="grid-column:1/-1">&#127845; Piping</button>
-      </div>
-
-      <div id="pipingRow" style="display:none" class="subsection">
-        <div class="sub-label">Style</div>
-        <div class="dec-grid" style="grid-template-columns:1fr 1fr 1fr;gap:5px;margin-bottom:8px">
-          <button id="pipingRosettes" class="dec-btn active" type="button" style="font-size:10px">Rosettes</button>
-          <button id="pipingShells"   class="dec-btn" type="button" style="font-size:10px">Shells</button>
-          <button id="pipingRope"     class="dec-btn" type="button" style="font-size:10px">Rope</button>
-        </div>
-        <div class="sub-label">Colour</div>
-        <div class="mini-swatches">
-          <button class="mini-swatch active" data-pipingcolor="#f1e7d8" style="background:#f1e7d8;border-color:#bbb" type="button" title="Ivory"></button>
-          <button class="mini-swatch" data-pipingcolor="#f8f8f6" style="background:#f8f8f6;border-color:#ccc" type="button" title="White"></button>
-          <button class="mini-swatch" data-pipingcolor="#efb8c5" style="background:#efb8c5" type="button" title="Blush"></button>
-          <button class="mini-swatch" data-pipingcolor="#b8d0bc" style="background:#b8d0bc" type="button" title="Sage"></button>
-          <button class="mini-swatch" data-pipingcolor="#b0c8e8" style="background:#b0c8e8" type="button" title="Blue"></button>
-          <button class="mini-swatch" data-pipingcolor="#d4af37" style="background:#d4af37" type="button" title="Gold"></button>
-          <button class="mini-swatch" data-pipingcolor="#2a0e00" style="background:#2a0e00" type="button" title="Chocolate"></button>
-          <input id="pipingCustomColor" type="color" value="#f1e7d8" class="h-6 w-6 rounded-full border-2 p-0 cursor-pointer" style="border-color:rgba(100,100,100,.2)">
-        </div>
-      </div>
-
-      <div id="candleCountRow" style="display:none" class="candle-row">
-        <span style="font-size:11px;flex:1">Number of candles</span>
-        <div class="candle-count">
-          <button id="candleMinus" type="button">&#8722;</button>
-          <span id="candleCountLabel">5</span>
-          <button id="candlePlus" type="button">+</button>
-        </div>
-      </div>
-
-      <div id="pearlColorRow" style="display:none" class="subsection">
-        <div class="sub-label">Pearl colour</div>
-        <div class="mini-swatches">
-          <button class="mini-swatch active" data-pearlcolor="#f5f5f0" style="background:#f5f5f0;border-color:#bbb" type="button" title="White"></button>
-          <button class="mini-swatch" data-pearlcolor="#d4af37" style="background:#d4af37" type="button" title="Gold"></button>
-          <button class="mini-swatch" data-pearlcolor="#c0c0c0" style="background:#c0c0c0" type="button" title="Silver"></button>
-          <button class="mini-swatch" data-pearlcolor="#f9c2e2" style="background:#f9c2e2" type="button" title="Pink"></button>
-          <button class="mini-swatch" data-pearlcolor="#b8d0e6" style="background:#b8d0e6" type="button" title="Blue"></button>
-        </div>
-      </div>
-
-      <div id="ribbonColorRow" style="display:none" class="subsection">
-        <div class="sub-label">Ribbon colour</div>
-        <div class="mini-swatches">
-          <button class="mini-swatch active" data-ribboncolor="#e8a0c0" style="background:#e8a0c0" type="button" title="Pink"></button>
-          <button class="mini-swatch" data-ribboncolor="#d4af37" style="background:#d4af37" type="button" title="Gold"></button>
-          <button class="mini-swatch" data-ribboncolor="#b8d0e6" style="background:#b8d0e6" type="button" title="Blue"></button>
-          <button class="mini-swatch" data-ribboncolor="#c9dbbb" style="background:#c9dbbb" type="button" title="Green"></button>
-          <button class="mini-swatch" data-ribboncolor="#2a1200" style="background:#2a1200" type="button" title="Chocolate"></button>
-          <input id="ribbonCustomColor" type="color" value="#e8a0c0" class="h-6 w-6 rounded-full border-2 p-0 cursor-pointer" style="border-color:rgba(100,100,100,.2)">
-        </div>
-      </div>
+  </div>
+  <div class="hero-right" aria-label="Hero cake photo">
+    <div class="hero-img-ph" id="heroPh">
+      <canvas id="heroCanvas"></canvas>
+      <span class="hero-img-label">Hero photo — loading tomorrow</span>
     </div>
+    <div class="hero-badge" style="position:relative;z-index:2">New — Signature 2025 Collection</div>
+  </div>
+</section>
 
-    <!-- Upload image -->
-    <div class="group space-y-3">
-      <h2>Upload image</h2>
-      <div class="file-box">
-        <input id="upload" type="file" accept="image/png,image/jpeg" class="block w-full text-sm">
-        <div id="fileName" class="file-name">No image selected</div>
-      </div>
-
-      <label for="targetTier" class="text-sm">Apply to tier</label>
-      <select id="targetTier" class="w-full rounded-xl border px-3 py-2 text-base"></select>
-
-      <div class="placement">
-        <button id="sidePlacement" class="side-btn active" type="button">Side wrap</button>
-        <button id="topPlacement" class="side-btn" type="button">Top</button>
-      </div>
-
-      <div>
-        <div class="range-head"><label for="artSize">Image size</label><output id="artSizeOut">65%</output></div>
-        <input id="artSize" type="range" min="15" max="160" value="65" class="w-full">
-      </div>
-
-      <div>
-        <div class="range-head"><label for="artAround">Position around cake</label><output id="artAroundOut">0°</output></div>
-        <input id="artAround" type="range" min="0" max="359" value="0" class="w-full">
-      </div>
-
-      <button id="removeImage" class="remove-image" type="button">Remove image</button>
-    </div>
-
-    <!-- Cake board -->
-    <div class="group">
-      <div class="form-check">
-        <input id="board" class="form-check-input" type="checkbox" checked>
-        <label for="board" class="form-check-label text-sm">Silver foil cake board</label>
-      </div>
-    </div>
-
+<!-- MARQUEE -->
+<div class="marquee" aria-hidden="true">
+  <div class="marquee-track">
+    <span class="marquee-item">Handcrafted to order</span><span class="marquee-item marquee-sep">·</span>
+    <span class="marquee-item">Fresh ingredients daily</span><span class="marquee-item marquee-sep">·</span>
+    <span class="marquee-item">360° cake designer</span><span class="marquee-item marquee-sep">·</span>
+    <span class="marquee-item">48-hour delivery</span><span class="marquee-item marquee-sep">·</span>
+    <span class="marquee-item">Bespoke orders welcome</span><span class="marquee-item marquee-sep">·</span>
+    <span class="marquee-item">Handcrafted to order</span><span class="marquee-item marquee-sep">·</span>
+    <span class="marquee-item">Fresh ingredients daily</span><span class="marquee-item marquee-sep">·</span>
+    <span class="marquee-item">360° cake designer</span><span class="marquee-item marquee-sep">·</span>
+    <span class="marquee-item">48-hour delivery</span><span class="marquee-item marquee-sep">·</span>
+    <span class="marquee-item">Bespoke orders welcome</span><span class="marquee-item marquee-sep">·</span>
   </div>
 </div>
 
-<script type="module">
-import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.179.1/+esm';
+<!-- COLLECTION -->
+<section class="sec" id="collection">
+  <div class="wrap">
+    <div class="sec-hd">
+      <span class="lbl">The collection</span>
+      <h2 class="display sec-title">Signature cakes</h2>
+      <p class="sec-sub">Each cake baked fresh to order. Choose a signature flavour or speak with us about something entirely bespoke.</p>
+    </div>
+    <div class="pgrid" id="pgrid"></div>
+  </div>
+</section>
 
-const root = document.getElementById('cake360Stable');
-if (!root.dataset.ready) {
-  root.dataset.ready = '1';
+<!-- 360° FEATURE -->
+<section class="feature" id="designer">
+  <div class="feature-text">
+    <span class="lbl">Only at Velvet</span>
+    <h2 class="display feature-title">Design your cake<br><em>in 360°</em></h2>
+    <p class="feature-sub">Our real-time 3D cake designer lets you build your perfect cake before you order. Change tiers, adjust colours, preview ganache drips — all live, all interactive.</p>
+    <ul class="feature-list">
+      <li class="feature-item">
+        <span class="feature-tick"><svg viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.5"><polyline points="2 5 4.2 7.5 8 3"/></svg></span>
+        Full 360° orbit — inspect from any angle
+      </li>
+      <li class="feature-item">
+        <span class="feature-tick"><svg viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.5"><polyline points="2 5 4.2 7.5 8 3"/></svg></span>
+        Live ganache drip and colour preview
+      </li>
+      <li class="feature-item">
+        <span class="feature-tick"><svg viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.5"><polyline points="2 5 4.2 7.5 8 3"/></svg></span>
+        Custom tier count, size, and icing
+      </li>
+      <li class="feature-item">
+        <span class="feature-tick"><svg viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.5"><polyline points="2 5 4.2 7.5 8 3"/></svg></span>
+        Works on mobile and desktop
+      </li>
+    </ul>
+    <a href="/visualiser.html" target="_blank" class="btn-dark" style="align-self:flex-start">
+      Open the designer
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
+    </a>
+  </div>
+  <div class="feature-canvas">
+    <canvas id="visCanvas"></canvas>
+    <a href="/visualiser.html" target="_blank" class="feature-launch">
+      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
+      Launch full designer
+    </a>
+  </div>
+</section>
 
-  const $ = id => root.querySelector('#' + id);
-  const host = $('host');
-  const sideViewBtn = $('sideView');
-  const topViewBtn = $('topView');
-  const angleEl = $('angle');
-  const addTierBtn = $('addTier');
-  const removeTierBtn = $('removeTier');
-  const tierLabelEl = $('tierLabel');
-  const targetTierSel = $('targetTier');
-  const customColorIn = $('customColor');
-  const uploadIn = $('upload');
-  const fileNameEl = $('fileName');
-  const sidePlacementBtn = $('sidePlacement');
-  const topPlacementBtn = $('topPlacement');
-  const artSizeIn = $('artSize');
-  const artAroundIn = $('artAround');
-  const boardChk = $('board');
-  const floatEditorEl = $('floatEditor');
-  const tierNameEl = $('tierName');
-  const diamInputEl = $('diamInput');
-  const heightInputEl = $('heightInput');
-  const dripToggleChk = $('dripToggle');
-  const dripOptionsEl = $('dripOptions');
+<!-- CRAFT -->
+<section class="sec" id="craft">
+  <div class="wrap">
+    <div class="craft-grid">
+      <div class="craft-item">
+        <div class="craft-n">01</div>
+        <h3 class="display craft-title">Design</h3>
+        <p class="craft-desc">Use our 360° designer to build your cake visually — pick tiers, choose icing, preview ganache drips in real time. What you see is what you receive.</p>
+      </div>
+      <div class="craft-item" style="padding-left:40px">
+        <div class="craft-n">02</div>
+        <h3 class="display craft-title">Confirm</h3>
+        <p class="craft-desc">Select your flavours and delivery date. We review every order personally and confirm within 2 hours during working hours.</p>
+      </div>
+      <div class="craft-item" style="padding-left:40px">
+        <div class="craft-n">03</div>
+        <h3 class="display craft-title">Celebrate</h3>
+        <p class="craft-desc">Your cake arrives fresh and chilled, boxed beautifully, ready for the moment. We deliver within 48 hours of confirmation.</p>
+      </div>
+    </div>
+  </div>
+</section>
 
-  // State
-  let icing = '#f1e7d8';
-  let placement = 'side';
-  let uploaded = null;
-  let azimuth = 0;
-  let elevation = 0.22;
-  let zoomDistance = 11;
-  let tierCount = 1;
-  let selectedTier = null;
-  let imageTier = 0;
-  let tiers = [
-    { diameter: 20, height: 12 },
-    { diameter: 15, height: 10 },
-    { diameter: 10, height: 9 }
-  ];
+<!-- TESTIMONIALS -->
+<section class="sec sec-cream">
+  <div class="wrap">
+    <div class="sec-hd">
+      <span class="lbl">What people say</span>
+      <h2 class="display sec-title">Love notes</h2>
+    </div>
+    <div class="tgrid">
+      <div class="tcard">
+        <span class="tmark">"</span>
+        <p class="tquote">The 360° designer completely changed how I ordered. I could see the exact cake before paying — and it arrived looking identical. Truly incredible.</p>
+        <div class="tauthor-name">Sarah M.</div>
+        <div class="tauthor-detail">Wedding cake, March 2025</div>
+      </div>
+      <div class="tcard" style="padding-left:36px">
+        <span class="tmark">"</span>
+        <p class="tquote">Ordered for my daughter's birthday — she designed it herself in the visualiser, pink with sprinkles. She was completely over the moon.</p>
+        <div class="tauthor-name">James K.</div>
+        <div class="tauthor-detail">Birthday cake, January 2025</div>
+      </div>
+      <div class="tcard" style="padding-left:36px">
+        <span class="tmark">"</span>
+        <p class="tquote">Three corporate cakes for our end-of-year event. Each one perfect. The ganache drips on the chocolate tier were exactly as we'd previewed.</p>
+        <div class="tauthor-name">Priya R.</div>
+        <div class="tauthor-detail">Corporate order, December 2024</div>
+      </div>
+    </div>
+  </div>
+</section>
 
-  let dripEnabled = false;
-  let dripColor = '#2a0e00';
-  let sprinklesEnabled = false;
-  let candlesEnabled = false;
-  let candleCount = 5;
-  let pearlsEnabled = false;
-  let pearlColor = '#f5f5f0';
-  let ribbonEnabled = false;
-  let ribbonColor = '#e8a0c0';
-  let pipingEnabled = false;
-  let pipingStyle = 'rosettes';
-  let pipingColor = '#f1e7d8';
+<!-- NEWSLETTER -->
+<section class="nl">
+  <div class="wrap">
+    <span class="lbl" style="color:rgba(240,228,212,.4);display:block;margin-bottom:10px">Stay connected</span>
+    <h2 class="display nl-title">New flavours,<br><em>first</em></h2>
+    <p class="nl-sub">Seasonal specials, new collection drops, and early access — straight to your inbox.</p>
+    <form class="nl-form" onsubmit="nlSubmit(event)">
+      <input class="nl-in" type="email" placeholder="your@email.com" required aria-label="Email address">
+      <button class="nl-btn" type="submit">Subscribe</button>
+    </form>
+  </div>
+</section>
 
-  // Scene setup
-  const scene = new THREE.Scene();
-  const camera = new THREE.PerspectiveCamera(34, 1, 0.1, 100);
-  const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-  renderer.outputColorSpace = THREE.SRGBColorSpace;
-  renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.05;
-  renderer.shadowMap.enabled = true;
-  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-  host.appendChild(renderer.domElement);
+<!-- FOOTER -->
+<footer class="footer" id="contact">
+  <div class="wrap">
+    <div class="footer-top">
+      <div>
+        <div class="footer-brand">Velvet</div>
+        <p class="footer-about">Handcrafted cakes, made fresh to order. We believe every celebration deserves something extraordinary — designed by you, made by us.</p>
+      </div>
+      <div class="footer-col">
+        <h5>Shop</h5>
+        <ul class="flinks">
+          <li><a href="#collection">All Cakes</a></li>
+          <li><a href="#designer">360° Designer</a></li>
+          <li><a href="#">Bespoke Orders</a></li>
+          <li><a href="#">Gift Cards</a></li>
+        </ul>
+      </div>
+      <div class="footer-col">
+        <h5>Company</h5>
+        <ul class="flinks">
+          <li><a href="#">Our Story</a></li>
+          <li><a href="#">Ingredients</a></li>
+          <li><a href="#">Allergen Info</a></li>
+          <li><a href="#">Press</a></li>
+        </ul>
+      </div>
+      <div class="footer-col">
+        <h5>Help</h5>
+        <ul class="flinks">
+          <li><a href="#">Delivery</a></li>
+          <li><a href="#">FAQ</a></li>
+          <li><a href="#">Returns</a></li>
+          <li><a href="#contact">Contact</a></li>
+        </ul>
+      </div>
+    </div>
+    <div class="footer-btm">
+      <span>© 2025 Velvet Cake Co. All rights reserved.</span>
+      <div class="footer-social">
+        <a href="#">Instagram</a>
+        <a href="#">TikTok</a>
+        <a href="#">Pinterest</a>
+      </div>
+    </div>
+  </div>
+</footer>
 
-  // Lighting
-  scene.add(new THREE.HemisphereLight(0xffffff, 0xd7d0c9, 1.4));
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-  const keyLight = new THREE.DirectionalLight(0xffffff, 2.1);
-  keyLight.position.set(-4, 7, 5);
-  keyLight.castShadow = true;
-  keyLight.shadow.mapSize.width = 1024;
-  keyLight.shadow.mapSize.height = 1024;
-  keyLight.shadow.camera.near = 0.1;
-  keyLight.shadow.camera.far = 30;
-  keyLight.shadow.camera.left = -9;
-  keyLight.shadow.camera.right = 9;
-  keyLight.shadow.camera.top = 9;
-  keyLight.shadow.camera.bottom = -9;
-  keyLight.shadow.bias = -0.001;
-  keyLight.shadow.radius = 2;
-  scene.add(keyLight);
+<script>
+/* ── Products ──────────────────────────────── */
+const products = [
+  { name:'Classic Victoria',    desc:'Vanilla sponge, raspberry jam, fresh buttercream',   price:'From £45', badge:'Bestseller', bg:'#F2E8DA' },
+  { name:'Dark Indulgence',     desc:'Triple chocolate ganache, 70% cacao',                price:'From £75', badge:'Signature', bg:'#251410' },
+  { name:'Red Velvet Dream',    desc:'Cream cheese frosting, gold leaf',                   price:'From £58', badge:null,        bg:'#7A1818' },
+  { name:'Lemon Elderflower',   desc:'Zesty lemon curd, elderflower cream',               price:'From £52', badge:null,        bg:'#E8DC68' },
+  { name:'Strawberry Fields',   desc:'Fresh strawberries, vanilla diplomat',               price:'From £55', badge:'Seasonal',  bg:'#E8ACAC' },
+  { name:'Salted Caramel',      desc:'Caramel drip, crunchy praline finish',              price:'From £62', badge:null,        bg:'#C48A30' },
+  { name:'Naked Matcha',        desc:'Matcha sponge, white chocolate ganache',            price:'From £65', badge:'New',       bg:'#7A9A60' },
+  { name:'Black Forest',        desc:'Kirsch layers, morello cherries, chantilly',        price:'From £60', badge:null,        bg:'#1A1010' },
+  { name:'Champagne Celebration',desc:'Vanilla, gold shimmer, prosecco buttercream',      price:'From £80', badge:null,        bg:'#D4C890' },
+];
 
-  const fillLight = new THREE.DirectionalLight(0xfff5ec, 0.68);
-  fillLight.position.set(4, 4, 4);
-  scene.add(fillLight);
+let cartN = 0;
 
-  const rimLight = new THREE.DirectionalLight(0xffffff, 0.38);
-  rimLight.position.set(3, 4, -5);
-  scene.add(rimLight);
+function renderProducts() {
+  document.getElementById('pgrid').innerHTML = products.map((p,i) => `
+    <div class="pcard" onclick="addToCart(${i})" role="button" tabindex="0" aria-label="Add ${p.name} to cart" onkeydown="if(event.key==='Enter')addToCart(${i})">
+      <div class="pimg">
+        <div class="pimg-bg" style="position:absolute;inset:0;background:${p.bg}"></div>
+        ${p.badge ? `<span class="pbadge">${p.badge}</span>` : ''}
+        <span class="pimg-text">Photo coming soon</span>
+      </div>
+      <div class="pcard-inner">
+        <div class="pname">${p.name}</div>
+        <div class="pdesc">${p.desc}</div>
+        <div class="pfoot">
+          <span class="pprice">${p.price}</span>
+          <span class="padd" aria-hidden="true">+</span>
+        </div>
+      </div>
+    </div>
+  `).join('');
+}
 
-  const lowFill = new THREE.DirectionalLight(0xffffff, 0.16);
-  lowFill.position.set(0, -5, 3);
-  scene.add(lowFill);
+function addToCart(i) {
+  cartN++;
+  document.getElementById('badge').classList.add('on');
+  toast(`${products[i].name} added to cart`);
+}
+function openCart() {
+  toast(cartN === 0 ? 'Your cart is empty' : `${cartN} item${cartN>1?'s':''} in your cart`);
+}
 
-  const cakeGroup = new THREE.Group();
-  scene.add(cakeGroup);
+/* ── Toast ─────────────────────────────────── */
+let tt;
+function toast(msg) {
+  const el = document.getElementById('toast');
+  el.textContent = msg; el.classList.add('on');
+  clearTimeout(tt); tt = setTimeout(() => el.classList.remove('on'), 2500);
+}
+function nlSubmit(e) { e.preventDefault(); toast('You\'re in — welcome to Velvet!'); e.target.reset(); }
 
-  const lookTarget = new THREE.Vector3(0, 1.2, 0);
-  const raycaster = new THREE.Raycaster();
-  const mouseVec = new THREE.Vector2();
-  let tierMeshes = [];
+/* ── Nav scroll border ──────────────────────── */
+window.addEventListener('scroll', () => {
+  document.getElementById('nav').classList.toggle('scrolled', scrollY > 10);
+}, { passive: true });
 
-  // Helpers
-  function hexToRgb(hex) {
-    const s = hex.replace('#', '');
-    return [parseInt(s.slice(0, 2), 16), parseInt(s.slice(2, 4), 16), parseInt(s.slice(4, 6), 16)];
-  }
+/* ── Hero canvas (large warm gradient with soft circular blur) ── */
+(function() {
+  const c = document.getElementById('heroCanvas');
+  if (!c) return;
+  let f = 0;
+  function draw() {
+    const dpr = Math.min(devicePixelRatio, 2);
+    c.width  = c.offsetWidth  * dpr;
+    c.height = c.offsetHeight * dpr;
+    const ctx = c.getContext('2d');
+    ctx.scale(dpr, dpr);
+    const w = c.offsetWidth, h = c.offsetHeight;
 
-  function hexToThreeColor(hex) {
-    const [r, g, b] = hexToRgb(hex);
-    return new THREE.Color(r / 255, g / 255, b / 255);
-  }
-
-  // Camera
-  function setCameraFromState() {
-    const maxEl = Math.PI / 2 - 0.035;
-    elevation = Math.max(-maxEl, Math.min(maxEl, elevation));
-    zoomDistance = Math.max(4.5, Math.min(20, zoomDistance));
-    const h = zoomDistance * Math.cos(elevation);
-    camera.position.set(
-      Math.sin(azimuth) * h,
-      lookTarget.y + Math.sin(elevation) * zoomDistance,
-      Math.cos(azimuth) * h
-    );
-    camera.lookAt(lookTarget);
-    const yaw = ((azimuth * 180 / Math.PI) % 360 + 360) % 360;
-    const pitch = elevation * 180 / Math.PI;
-    angleEl.textContent = `${pitch > 65 ? 'Top' : pitch < -65 ? 'Bottom' : 'Side'} · ${Math.round(yaw)}°`;
-  }
-
-  function setZoom(d) {
-    zoomDistance = Math.max(4.5, Math.min(20, d));
-    setCameraFromState();
-  }
-
-  function makeMaterial(tex, isTopSurface) {
-    const mat = new THREE.MeshPhysicalMaterial({
-      map: tex,
-      roughness: 0.91,
-      metalness: 0,
-      side: THREE.DoubleSide,
-    });
-    if (isTopSurface) {
-      mat.polygonOffset = true;
-      mat.polygonOffsetFactor = -1;
-      mat.polygonOffsetUnits = -1;
-    }
-    return mat;
-  }
-
-  // Texture generators
-  function butterTexture(isTop, tierIndex) {
-    const w = isTop ? 768 : 1200;
-    const h = isTop ? 768 : 600;
-    const cv = document.createElement('canvas');
-    cv.width = w; cv.height = h;
-    const ctx = cv.getContext('2d');
-
-    ctx.fillStyle = icing;
+    // Warm cream bg
+    ctx.fillStyle = '#EDE4D8';
     ctx.fillRect(0, 0, w, h);
 
-    // Palette-knife horizontal strokes
-    for (let i = 0; i < 52; i++) {
-      const y = (i + 0.5) / 52 * h + (Math.random() - 0.5) * 2.5;
-      ctx.strokeStyle = Math.random() > 0.5 ? 'rgba(255,255,255,.06)' : 'rgba(60,40,24,.026)';
-      ctx.lineWidth = 0.5 + Math.random() * 0.5;
-      ctx.beginPath();
-      ctx.moveTo(0, y);
-      for (let x = 0; x <= w; x += 16) {
-        ctx.lineTo(x, y + Math.sin(x * 0.018 + i * 0.7) * 1.1);
-      }
-      ctx.stroke();
-    }
-    // Occasional wider swipe
-    for (let i = 0; i < 6; i++) {
-      const y = Math.random() * h;
-      ctx.strokeStyle = 'rgba(255,255,255,.04)';
-      ctx.lineWidth = 2 + Math.random() * 4;
-      ctx.beginPath();
-      ctx.moveTo(0, y);
-      for (let x = 0; x <= w; x += 32) {
-        ctx.lineTo(x, y + Math.sin(x * 0.01 + i) * 2.5);
-      }
-      ctx.stroke();
-    }
-
-    // Image upload overlay
-    if (uploaded && tierIndex === imageTier) {
-      if (!isTop && placement === 'side') {
-        const scale = Number(artSizeIn.value) / 100;
-        const iw = w * 0.31 * scale;
-        const ih = iw * (uploaded.height / uploaded.width);
-        const cx = (Number(artAroundIn.value) / 360) * w;
-        [-w, 0, w].forEach(shift => ctx.drawImage(uploaded, cx - iw / 2 + shift, h / 2 - ih / 2, iw, ih));
-      }
-      if (isTop && placement === 'top') {
-        const scale = Number(artSizeIn.value) / 100;
-        const iw = w * 0.52 * scale;
-        const ih = iw * (uploaded.height / uploaded.width);
-        ctx.save();
-        ctx.translate(w / 2, h / 2);
-        ctx.rotate(Number(artAroundIn.value) * Math.PI / 180);
-        ctx.drawImage(uploaded, -iw / 2, -ih / 2, iw, ih);
-        ctx.restore();
-      }
-    }
-
-    const tex = new THREE.CanvasTexture(cv);
-    tex.colorSpace = THREE.SRGBColorSpace;
-    tex.wrapS = THREE.RepeatWrapping;
-    return tex;
-  }
-
-  function foilTexture() {
-    const cv = document.createElement('canvas');
-    cv.width = 900; cv.height = 900;
-    const ctx = cv.getContext('2d');
-    ctx.fillStyle = '#e9e9e8';
-    ctx.fillRect(0, 0, 900, 900);
-    const g = ctx.createRadialGradient(330, 290, 20, 450, 450, 630);
-    g.addColorStop(0, 'rgba(255,255,255,.76)');
-    g.addColorStop(0.5, 'rgba(255,255,255,.18)');
-    g.addColorStop(1, 'rgba(120,125,130,.1)');
+    // Soft radial warmth
+    const g = ctx.createRadialGradient(w*.55, h*.4, 0, w*.55, h*.4, w*.6);
+    g.addColorStop(0, 'rgba(200,160,100,0.22)');
+    g.addColorStop(1, 'rgba(200,160,100,0)');
     ctx.fillStyle = g;
-    ctx.fillRect(0, 0, 900, 900);
-    for (let i = 0; i < 400; i++) {
-      const sx = Math.random() * 900, sy = Math.random() * 900;
-      const a = Math.random() * Math.PI * 2;
-      const len = 10 + Math.random() * 55;
-      ctx.strokeStyle = Math.random() > 0.5 ? 'rgba(255,255,255,.28)' : 'rgba(90,95,100,.07)';
-      ctx.lineWidth = 0.4;
+    ctx.fillRect(0, 0, w, h);
+
+    // Subtle animated light breath
+    const pulse = Math.sin(f * 0.015) * 0.04 + 0.1;
+    const g2 = ctx.createRadialGradient(w*.45, h*.35, 0, w*.45, h*.35, w*.4);
+    g2.addColorStop(0, `rgba(255,240,210,${pulse})`);
+    g2.addColorStop(1, 'rgba(255,240,210,0)');
+    ctx.fillStyle = g2;
+    ctx.fillRect(0, 0, w, h);
+
+    f++;
+    requestAnimationFrame(draw);
+  }
+  draw();
+})();
+
+/* ── Visualiser canvas (spinning top-down cake) ── */
+(function() {
+  const c = document.getElementById('visCanvas');
+  if (!c) return;
+  let f = 0;
+  function draw() {
+    const dpr = Math.min(devicePixelRatio, 2);
+    c.width  = c.offsetWidth  * dpr;
+    c.height = c.offsetHeight * dpr;
+    const ctx = c.getContext('2d');
+    ctx.scale(dpr, dpr);
+    const w = c.offsetWidth, h = c.offsetHeight;
+    ctx.fillStyle = '#110804';
+    ctx.fillRect(0, 0, w, h);
+
+    const cx = w/2, cy = h/2, R = Math.min(w,h)*.35, t = f*.007;
+
+    // Cake board
+    ctx.beginPath(); ctx.arc(cx, cy, R*1.18, 0, Math.PI*2);
+    ctx.fillStyle = 'rgba(240,228,212,0.06)'; ctx.fill();
+
+    // Ganache top
+    const gd = ctx.createRadialGradient(cx-R*.3, cy-R*.3, 0, cx, cy, R);
+    gd.addColorStop(0,'#2C1408'); gd.addColorStop(.7,'#1C0C04'); gd.addColorStop(1,'#100804');
+    ctx.beginPath(); ctx.arc(cx, cy, R, 0, Math.PI*2);
+    ctx.fillStyle = gd; ctx.fill();
+
+    // Gloss
+    const gl = ctx.createRadialGradient(cx-R*.28, cy-R*.34, 0, cx, cy, R*.9);
+    gl.addColorStop(0,'rgba(180,130,60,0.26)'); gl.addColorStop(.45,'rgba(180,130,60,0.05)'); gl.addColorStop(1,'rgba(0,0,0,0)');
+    ctx.beginPath(); ctx.arc(cx, cy, R, 0, Math.PI*2);
+    ctx.fillStyle = gl; ctx.fill();
+
+    // Drips rotating
+    for (let i=0; i<18; i++) {
+      const a = (i/18)*Math.PI*2 + t;
+      const dl = 10 + Math.sin(i*2.7+1.1)*5 + Math.sin(i*5.3)*3;
+      const dw = 2.8 + Math.sin(i*1.9)*.9;
       ctx.beginPath();
-      ctx.moveTo(sx, sy);
-      ctx.lineTo(sx + Math.cos(a) * len, sy + Math.sin(a) * len);
-      ctx.stroke();
+      ctx.moveTo(cx+Math.cos(a)*(R-1), cy+Math.sin(a)*(R-1));
+      ctx.lineTo(cx+Math.cos(a)*(R+dl), cy+Math.sin(a)*(R+dl));
+      ctx.strokeStyle='#1C0C04'; ctx.lineWidth=dw; ctx.lineCap='round'; ctx.stroke();
+      ctx.beginPath(); ctx.arc(cx+Math.cos(a)*(R+dl), cy+Math.sin(a)*(R+dl), dw*.6, 0, Math.PI*2);
+      ctx.fillStyle='#1C0C04'; ctx.fill();
     }
-    const tex = new THREE.CanvasTexture(cv);
-    tex.colorSpace = THREE.SRGBColorSpace;
-    return tex;
+
+    // Label
+    ctx.fillStyle='rgba(240,228,212,0.18)';
+    ctx.font=`500 11px 'DM Sans',system-ui,sans-serif`;
+    ctx.textAlign='center';
+    ctx.fillText('Top-down preview — launch for full 360°', cx, h-22);
+
+    f++; requestAnimationFrame(draw);
   }
+  draw();
+})();
 
-  // Geometry
-  function cakeGeometry(radius, height) {
-    const half = height / 2;
-    const soft = 0.028;
-    const pts = [];
-    pts.push(new THREE.Vector2(0.001, -half));
-    pts.push(new THREE.Vector2(radius, -half));
-    for (let i = 1; i < 30; i++) pts.push(new THREE.Vector2(radius, -half + (height - soft) * (i / 30)));
-    for (let i = 0; i <= 10; i++) {
-      const a = Math.PI / 2 * (i / 10);
-      pts.push(new THREE.Vector2(radius - soft + soft * Math.cos(a), half - soft + soft * Math.sin(a)));
-    }
-    pts.push(new THREE.Vector2(0.001, half));
-    return new THREE.LatheGeometry(pts, 192);
-  }
-
-  // Drips
-  function buildDrips(radius, topY, bottomY) {
-    const col   = hexToThreeColor(dripColor);
-    const tierH = topY - bottomY;
-
-    // Very glossy poured-chocolate look
-    const mat = new THREE.MeshPhysicalMaterial({
-      color:              col,
-      roughness:          0.05,
-      metalness:          0.0,
-      clearcoat:          1.0,
-      clearcoatRoughness: 0.04,
-    });
-
-    // Seeded RNG — stable per tier, unique per tier
-    let _s = ((Math.round(radius * 997) * 7919) ^ (Math.round(topY * 883) * 6271)) | 0;
-    _s = _s || 0xCAFE;
-    function rng() {
-      _s = (Math.imul(_s, 1664525) + 1013904223) | 0;
-      return (_s >>> 0) / 0x100000000;
-    }
-
-    // ── Top flat cap ─────────────────────────────────────────────────────────
-    const CAP_H = Math.max(0.016, radius * 0.022);
-    const CAP_R = radius + radius * 0.005;
-    const capM  = new THREE.Mesh(
-      new THREE.CylinderGeometry(CAP_R, CAP_R, CAP_H, 128, 1),
-      mat
-    );
-    capM.position.y = topY + CAP_H * 0.5;
-    capM.castShadow = true;
-    cakeGroup.add(capM);
-
-    // ── Drip layout ───────────────────────────────────────────────────────────
-    // Place drips around the circumference with irregular spacing.
-    const NUM_DRIPS = Math.round(radius * 20 + 16);
-    const baseStep  = (Math.PI * 2) / NUM_DRIPS;
-    const drips     = [];
-    let cursor      = rng() * baseStep;
-    while (cursor < Math.PI * 2) {
-      const roll = rng();
-      const len  =
-          roll < 0.10 ? tierH * (0.05 + rng() * 0.06)
-        : roll < 0.28 ? tierH * (0.14 + rng() * 0.16)
-        : roll < 0.63 ? tierH * (0.30 + rng() * 0.28)
-        : roll < 0.86 ? tierH * (0.56 + rng() * 0.26)
-        :               tierH * (0.80 + rng() * 0.16);
-      const angWidth = baseStep * (0.28 + rng() * 0.24);
-      drips.push({ angle: cursor, length: Math.min(len, tierH * 0.94), width: angWidth });
-      const g = rng();
-      cursor += g < 0.14
-        ? baseStep * (0.34 + rng() * 0.26)
-        : g < 0.86
-        ? baseStep * (0.74 + rng() * 0.56)
-        : baseStep * (1.58 + rng() * 1.02);
-    }
-
-    // ── Depth function — flat-top kernel ────────────────────────────────────
-    // Full depth across the drip body; smooth shoulder only at the outer 22%.
-    // This gives parallel-sided drips instead of V-shapes.
-    const rimH      = tierH * 0.12;
-    const MAX_DEPTH = tierH * 0.96;
-
-    function dripDepth(theta) {
-      let extra = 0;
-      for (const d of drips) {
-        let dt = ((theta - d.angle) % (Math.PI * 2) + Math.PI * 3) % (Math.PI * 2) - Math.PI;
-        dt = Math.abs(dt);
-        if (dt < d.width) {
-          const t = dt / d.width;          // 0 at centre, 1 at edge
-          let factor;
-          if (t < 0.78) {
-            factor = 1.0;                  // flat-topped body — parallel sides
-          } else {
-            const s = (t - 0.78) / 0.22;  // 0→1 across the shoulder zone
-            factor = 1 - s * s * (3 - 2 * s); // smoothstep to 0
-          }
-          extra = Math.max(extra, d.length * factor);
-        }
-      }
-      return Math.min(rimH + extra, MAX_DEPTH);
-    }
-
-    // ── Parametric cylindrical mesh ───────────────────────────────────────────
-    // One seamless surface: top row is a flat circle edge, each column
-    // stretches down by dripDepth(θ). Columns between drips are short → valleys.
-    // A small lip bulge in the top LIP_FRAC of v makes the overflow look natural.
-    const N_T      = 512;   // angular resolution
-    const N_V      = 80;    // vertical resolution
-    const LIP_R    = radius * 0.030; // max radial overflow bulge
-    const LIP_FRAC = 0.11;           // fraction of v used for lip
-
-    const nVerts = (N_T + 1) * (N_V + 1);
-    const posArr = new Float32Array(nVerts * 3);
-    const uvArr  = new Float32Array(nVerts * 2);
-    const idxArr = [];
-
-    let pi = 0, ui = 0;
-    for (let j = 0; j <= N_V; j++) {
-      const v = j / N_V;
-      for (let i = 0; i <= N_T; i++) {
-        const theta = (Math.PI * 2 * i) / N_T;
-        const depth = dripDepth(theta);
-        const y     = topY - v * depth;
-
-        let r = CAP_R;
-        if (v < LIP_FRAC) {
-          const lv = v / LIP_FRAC;
-          r += LIP_R * Math.sin(Math.PI * lv);
-        }
-
-        posArr[pi++] = Math.sin(theta) * r;
-        posArr[pi++] = y;
-        posArr[pi++] = Math.cos(theta) * r;
-        uvArr[ui++]  = i / N_T;
-        uvArr[ui++]  = v;
-      }
-    }
-
-    for (let j = 0; j < N_V; j++) {
-      for (let i = 0; i < N_T; i++) {
-        const a = j * (N_T + 1) + i;
-        const b = a + 1;
-        const c = (j + 1) * (N_T + 1) + i;
-        const d = c + 1;
-        idxArr.push(a, c, b,  b, c, d);
-      }
-    }
-
-    const stripGeo = new THREE.BufferGeometry();
-    stripGeo.setAttribute('position', new THREE.BufferAttribute(posArr, 3));
-    stripGeo.setAttribute('uv',       new THREE.BufferAttribute(uvArr,  2));
-    stripGeo.setIndex(idxArr);
-    stripGeo.computeVertexNormals();
-
-    const stripM = new THREE.Mesh(stripGeo, mat);
-    stripM.castShadow    = true;
-    stripM.receiveShadow = true;
-    cakeGroup.add(stripM);
-
-    // ── Drip tip caps — partial sphere seals the open bottom of each drip ────
-    for (const d of drips) {
-      const tipR = Math.min(
-        radius * Math.sin(d.width * 0.46) * 0.60,
-        d.length * 0.18,
-        0.058
-      );
-      if (tipR < 0.003) continue;
-
-      const capGeo2 = new THREE.SphereGeometry(tipR, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.60);
-      const cap2    = new THREE.Mesh(capGeo2, mat);
-      cap2.rotation.x = Math.PI;
-      cap2.position.set(
-        Math.sin(d.angle) * CAP_R,
-        topY - (rimH + d.length) + tipR * 0.10,
-        Math.cos(d.angle) * CAP_R
-      );
-      cap2.castShadow = true;
-      cakeGroup.add(cap2);
-    }
-  }
-
-  // Sprinkles
-  function buildSprinkles(topY, radius) {
-    const cols = ['#ff6b8a', '#4fc3f7', '#81c784', '#ffb74d', '#ce93d8', '#fff176', '#ff8a65', '#80deea'];
-    for (let i = 0; i < 200; i++) {
-      const r = Math.sqrt(Math.random()) * radius * 0.9;
-      const a = Math.random() * Math.PI * 2;
-      const len = 0.05 + Math.random() * 0.04;
-      const geo = new THREE.CylinderGeometry(0.01, 0.01, len, 6);
-      const mat = new THREE.MeshPhysicalMaterial({ color: cols[Math.floor(Math.random() * cols.length)], roughness: 0.6 });
-      const mesh = new THREE.Mesh(geo, mat);
-      mesh.position.set(Math.sin(a) * r, topY + 0.008, Math.cos(a) * r);
-      mesh.rotation.x = (Math.random() - 0.5) * 0.7;
-      mesh.rotation.z = Math.random() * Math.PI;
-      mesh.castShadow = true;
-      cakeGroup.add(mesh);
-    }
-  }
-
-  // Candles
-  function buildCandles(topY, radius) {
-    if (candleCount === 0) return;
-    const candlePalette = ['#fff5f5', '#ffe8e8', '#e8f5ff', '#f5ffe8', '#f5e8ff', '#fff3e8'];
-    const step = (Math.PI * 2) / candleCount;
-    const placeR = Math.max(0.01, radius * 0.55);
-
-    for (let i = 0; i < candleCount; i++) {
-      const a = i * step;
-      const cx = Math.sin(a) * placeR;
-      const cz = Math.cos(a) * placeR;
-      const ch = 0.30 + Math.random() * 0.10;
-      const bodyCol = candlePalette[i % candlePalette.length];
-
-      // Body
-      const bodyGeo = new THREE.CylinderGeometry(0.042, 0.042, ch, 12);
-      const bodyMat = new THREE.MeshPhysicalMaterial({ color: bodyCol, roughness: 0.78 });
-      const body = new THREE.Mesh(bodyGeo, bodyMat);
-      body.position.set(cx, topY + ch / 2, cz);
-      body.castShadow = true;
-      cakeGroup.add(body);
-
-      // Wax drips on candle
-      for (let d = 0; d < 2; d++) {
-        const da = (d / 2) * Math.PI * 2 + Math.random() * 1.5;
-        const dLen = 0.035 + Math.random() * 0.055;
-        const dGeo = new THREE.CylinderGeometry(0.006, 0.003, dLen, 6);
-        const dMat = new THREE.MeshPhysicalMaterial({ color: bodyCol, roughness: 0.75 });
-        const drip = new THREE.Mesh(dGeo, dMat);
-        drip.position.set(cx + Math.sin(da) * 0.035, topY + ch - dLen / 2, cz + Math.cos(da) * 0.035);
-        cakeGroup.add(drip);
-      }
-
-      // Wick
-      const wickGeo = new THREE.CylinderGeometry(0.004, 0.004, 0.052, 5);
-      const wick = new THREE.Mesh(wickGeo, new THREE.MeshBasicMaterial({ color: '#1a1208' }));
-      wick.position.set(cx, topY + ch + 0.026, cz);
-      cakeGroup.add(wick);
-
-      // Flame outer (warm glow)
-      const flameOGeo = new THREE.SphereGeometry(0.048, 8, 8);
-      const flameOMat = new THREE.MeshStandardMaterial({
-        color: '#ff9000', emissive: '#ff5500', emissiveIntensity: 0.5,
-        roughness: 1, transparent: true, opacity: 0.5
-      });
-      const flameO = new THREE.Mesh(flameOGeo, flameOMat);
-      flameO.scale.set(0.6, 1.55, 0.6);
-      flameO.position.set(cx, topY + ch + 0.09, cz);
-      cakeGroup.add(flameO);
-
-      // Flame inner (bright core)
-      const flameIGeo = new THREE.SphereGeometry(0.028, 8, 8);
-      const flameIMat = new THREE.MeshStandardMaterial({
-        color: '#fff5c0', emissive: '#ffe090', emissiveIntensity: 1.4,
-        roughness: 1, transparent: true, opacity: 0.92
-      });
-      const flameI = new THREE.Mesh(flameIGeo, flameIMat);
-      flameI.scale.set(0.55, 1.25, 0.55);
-      flameI.position.set(cx, topY + ch + 0.1, cz);
-      cakeGroup.add(flameI);
-
-      // Point light per candle (limit for perf)
-      if (candleCount <= 8) {
-        const light = new THREE.PointLight(0xffa040, 0.45, 0.9);
-        light.position.set(cx, topY + ch + 0.1, cz);
-        cakeGroup.add(light);
-      }
-    }
-  }
-
-  // Pearl border
-  function buildPearls(bottomY, radius) {
-    const pr = 0.055;
-    const count = Math.floor((2 * Math.PI * (radius - pr * 0.5)) / (pr * 2.6));
-    const geo = new THREE.SphereGeometry(pr, 12, 12);
-    const [r, g, b] = hexToRgb(pearlColor);
-    const mat = new THREE.MeshPhysicalMaterial({
-      color: new THREE.Color(r / 255, g / 255, b / 255),
-      roughness: 0.1, metalness: 0.15, clearcoat: 0.97, clearcoatRoughness: 0.07
-    });
-    for (let i = 0; i < count; i++) {
-      const a = (i / count) * Math.PI * 2;
-      const mesh = new THREE.Mesh(geo, mat);
-      mesh.position.set(Math.sin(a) * (radius - pr * 0.15), bottomY + pr, Math.cos(a) * (radius - pr * 0.15));
-      cakeGroup.add(mesh);
-    }
-  }
-
-  // Ribbon
-  function buildRibbon(bottomY, radius) {
-    const rh = 0.072;
-    const geo = new THREE.CylinderGeometry(radius + 0.013, radius + 0.013, rh, 128, 1, true);
-    const [r, g, b] = hexToRgb(ribbonColor);
-    const mat = new THREE.MeshPhysicalMaterial({
-      color: new THREE.Color(r / 255, g / 255, b / 255),
-      roughness: 0.52, metalness: 0, side: THREE.DoubleSide
-    });
-    const mesh = new THREE.Mesh(geo, mat);
-    mesh.position.y = bottomY + rh / 2 + 0.004;
-    cakeGroup.add(mesh);
-  }
-
-  // Piping
-  function buildPiping(topY, bottomY, radius) {
-    const [pr, pg, pb] = hexToRgb(pipingColor);
-    const mat = new THREE.MeshPhysicalMaterial({
-      color: new THREE.Color(pr / 255, pg / 255, pb / 255),
-      roughness: 0.60, metalness: 0.0,
-      clearcoat: 0.20, clearcoatRoughness: 0.42,
-    });
-
-    // ── Star-cross-section tube ──────────────────────────────────────────────
-    // Builds a BufferGeometry tube where the cross-section is a star shape
-    // (alternating outer/inner radii) producing the ridged look of a star tip.
-    // taperFn(t)→[0,1] scales the tube radius along its length.
-    // twistPerSeg rotates the star frame at each segment (rope effect).
-    function starTubeGeo(curve, segs, starPts, outerR, innerR, taperFn, twistPerSeg) {
-      const SIDES = starPts * 2;       // vertices around one ring
-      const VPR   = SIDES + 1;        // +1 to close the ring
-      const frames = curve.computeFrenetFrames(segs, false);
-      const pos = [], uvs = [], idx = [];
-
-      for (let i = 0; i <= segs; i++) {
-        const t  = i / segs;
-        const p  = curve.getPoint(t);
-        const N  = frames.normals[i], B = frames.binormals[i];
-        const sc = taperFn ? taperFn(t) : 1;
-        const tw = twistPerSeg ? twistPerSeg * i : 0;
-        const cT = Math.cos(tw), sT = Math.sin(tw);
-        // rotate frame by twist angle
-        const Nx = N.x*cT + B.x*sT, Ny = N.y*cT + B.y*sT, Nz = N.z*cT + B.z*sT;
-        const Bx =-N.x*sT + B.x*cT, By =-N.y*sT + B.y*cT, Bz =-N.z*sT + B.z*cT;
-
-        for (let j = 0; j <= SIDES; j++) {
-          const a = (j / SIDES) * Math.PI * 2;
-          const r = (j % 2 === 0 ? outerR : innerR) * sc;
-          const cx = Math.cos(a) * r, cy = Math.sin(a) * r;
-          pos.push(p.x + cx*Nx + cy*Bx, p.y + cx*Ny + cy*By, p.z + cx*Nz + cy*Bz);
-          uvs.push(j / SIDES, t);
-        }
-      }
-      for (let i = 0; i < segs; i++) {
-        for (let j = 0; j < SIDES; j++) {
-          const a = i*VPR+j, b = a+1, c = (i+1)*VPR+j, d = c+1;
-          idx.push(a,c,b, b,c,d);
-        }
-      }
-      const geo = new THREE.BufferGeometry();
-      geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-      geo.setAttribute('uv',       new THREE.Float32BufferAttribute(uvs, 2));
-      geo.setIndex(idx);
-      geo.computeVertexNormals();
-      return geo;
-    }
-
-    // ── Rosettes ──────────────────────────────────────────────────────────────
-    if (pipingStyle === 'rosettes') {
-      // 8-point star tip spirals inward: the ridges instantly read as real piped icing
-      class RosetteCurve extends THREE.Curve {
-        constructor(ox, oz, oy, r0) { super(); this.ox=ox; this.oz=oz; this.oy=oy; this.r0=r0; }
-        getPoint(t, v=new THREE.Vector3()) {
-          const a = t * Math.PI * 2 * 2.6;          // 2.6 inward turns
-          const r = this.r0 * Math.pow(1-t, 0.56);  // spiral inward
-          const y = this.oy + t * this.r0 * 0.58;   // rise to centre peak
-          return v.set(this.ox + Math.cos(a)*r, y, this.oz + Math.sin(a)*r);
-        }
-      }
-      const rR    = Math.min(0.095, radius * 0.10); // footprint radius
-      const oR    = rR * 0.28, iR = oR * 0.52;      // star outer/inner
-      const ringR = radius * 0.70;
-      const count = Math.max(4, Math.floor((2*Math.PI*ringR) / (rR*2.5)));
-
-      const place = (ox, oz) => {
-        const curve = new RosetteCurve(ox, oz, topY + oR*0.9, rR);
-        // taper: stays wide through most of spiral, thins slightly at the tip
-        const geo = starTubeGeo(curve, 96, 8, oR, iR, t => 0.5 + 0.5*Math.pow(1-t, 0.4));
-        const mesh = new THREE.Mesh(geo, mat);
-        mesh.castShadow = true;
-        cakeGroup.add(mesh);
-        // star-shaped peak at spiral centre (the pulled-up tip)
-        const tip = new THREE.Mesh(new THREE.SphereGeometry(oR*0.80, 8, 8), mat);
-        tip.position.set(ox, topY + rR*0.58 + oR, oz);
-        cakeGroup.add(tip);
-      };
-
-      for (let i = 0; i < count; i++) {
-        const a = (i/count)*Math.PI*2;
-        place(Math.sin(a)*ringR, Math.cos(a)*ringR);
-      }
-      if (radius > 0.55) place(0, 0); // centre rosette on larger tiers
-    }
-
-    // ── Shell border ─────────────────────────────────────────────────────────
-    else if (pipingStyle === 'shells') {
-      // Variable-radius star tube along a forward arc: broad body tapering to a point
-      const shellLen = Math.min(0.155, radius * 0.115);
-      const maxR     = shellLen * 0.23;
-      const spacing  = shellLen * 1.72;
-      const count    = Math.floor((2*Math.PI*radius) / spacing);
-
-      class ShellCurve extends THREE.Curve {
-        constructor(ox, oz, oy, tx, tz) {
-          super(); this.ox=ox; this.oz=oz; this.oy=oy; this.tx=tx; this.tz=tz;
-        }
-        getPoint(t, v=new THREE.Vector3()) {
-          const along  = t * shellLen;
-          const height = shellLen * 0.50 * Math.sin(t * Math.PI);
-          return v.set(this.ox + this.tx*along, this.oy + height, this.oz + this.tz*along);
-        }
-      }
-
-      for (let i = 0; i < count; i++) {
-        const a  = (i/count)*Math.PI*2;
-        const tx = Math.cos(a), tz = -Math.sin(a);                   // tangent
-        const cx = Math.sin(a)*radius, cz = Math.cos(a)*radius;
-        // start shell half-length behind centre so it's centred at this angle
-        const curve = new ShellCurve(cx - tx*shellLen*0.5, cz - tz*shellLen*0.5, bottomY, tx, tz);
-        const geo = starTubeGeo(curve, 40, 6, maxR, maxR*0.58,
-          t => {
-            if (t < 0.12) return t / 0.12;                        // sharp rise at tail
-            if (t < 0.48) return 1.0;                             // full-width body
-            return Math.pow((1-t) / 0.52, 0.50);                  // taper to pointed tip
-          }
-        );
-        const mesh = new THREE.Mesh(geo, mat);
-        mesh.castShadow = true;
-        cakeGroup.add(mesh);
-      }
-    }
-
-    // ── Rope border ──────────────────────────────────────────────────────────
-    else if (pipingStyle === 'rope') {
-      // Twisted 6-point star tube around the top edge.
-      // The cross-section rotates as it travels around the cake → rope-like twist.
-      const twists = Math.round(2*Math.PI*radius * 5.5);
-      class RopeCurve extends THREE.Curve {
-        constructor(r, y, n) { super(); this.r=r; this.y=y; this.n=n; }
-        getPoint(t, v=new THREE.Vector3()) {
-          const a   = t * Math.PI * 2;
-          const bob = Math.sin(t * Math.PI*2*this.n) * 0.016; // gentle sinusoidal weave
-          return v.set(Math.sin(a)*(this.r+bob*0.2), this.y+bob, Math.cos(a)*(this.r+bob*0.2));
-        }
-      }
-      const tubeR = 0.033;
-      const curve  = new RopeCurve(radius + 0.016, topY + tubeR, twists);
-      // twistPerSeg: star rotates by twists full turns over the whole path
-      const segs = twists * 8;
-      const twistPerSeg = (Math.PI*2 * twists) / segs;
-      const geo = starTubeGeo(curve, segs, 6, tubeR, tubeR*0.60, null, twistPerSeg);
-      const mesh = new THREE.Mesh(geo, mat);
-      mesh.castShadow = true;
-      cakeGroup.add(mesh);
-    }
-  }
-
-  // Scene clear and rebuild
-  function clearCake() {
-    tierMeshes = [];
-    while (cakeGroup.children.length) {
-      const obj = cakeGroup.children.pop();
-      obj.geometry?.dispose();
-      if (Array.isArray(obj.material)) obj.material.forEach(m => m.dispose?.());
-      else obj.material?.dispose?.();
-    }
-  }
-
-  function rebuild() {
-    clearCake();
-
-    const boardH = 0.035;
-    const maxR = tiers[0].diameter / 20 * 1.77;
-    let y = boardChk.checked ? boardH - 0.02 : 0;
-
-    if (boardChk.checked) {
-      const bm = new THREE.Mesh(
-        new THREE.CylinderGeometry(maxR + 0.42, maxR + 0.42, boardH, 192),
-        new THREE.MeshPhysicalMaterial({
-          map: foilTexture(), color: 0xffffff, metalness: 0.16, roughness: 0.4, side: THREE.DoubleSide
-        })
-      );
-      bm.position.y = boardH / 2;
-      bm.receiveShadow = true;
-      cakeGroup.add(bm);
-    }
-
-    const tierGeoms = [];
-    for (let i = 0; i < tierCount; i++) {
-      const radius = tiers[i].diameter / 20 * 1.77;
-      const height = tiers[i].height / 12 * 1.44;
-      tierGeoms.push({ radius, height, bottom: y, top: y + height });
-      y += height - 0.035;
-    }
-
-    tierGeoms.forEach((tier, idx) => {
-      const body = new THREE.Mesh(
-        cakeGeometry(tier.radius, tier.height),
-        makeMaterial(butterTexture(false, idx), false)
-      );
-      body.position.y = tier.bottom + tier.height / 2;
-      body.userData.tierIndex = idx;
-      body.castShadow = true;
-      body.receiveShadow = true;
-      cakeGroup.add(body);
-      tierMeshes.push(body);
-
-      const topMat = makeMaterial(butterTexture(true, idx), true);
-
-      if (idx === tierGeoms.length - 1) {
-        const cap = new THREE.Mesh(new THREE.CircleGeometry(tier.radius - 0.02, 192), topMat);
-        cap.rotation.x = -Math.PI / 2;
-        cap.position.y = tier.top - 0.003;
-        cap.userData.tierIndex = idx;
-        cap.receiveShadow = true;
-        cakeGroup.add(cap);
-        tierMeshes.push(cap);
-      } else {
-        const inner = Math.min(tier.radius - 0.05, tierGeoms[idx + 1].radius + 0.015);
-        if (inner < tier.radius - 0.025) {
-          const ring = new THREE.Mesh(new THREE.RingGeometry(inner, tier.radius - 0.02, 192), topMat);
-          ring.rotation.x = -Math.PI / 2;
-          ring.position.y = tier.top - 0.003;
-          ring.userData.tierIndex = idx;
-          ring.receiveShadow = true;
-          cakeGroup.add(ring);
-          tierMeshes.push(ring);
-        }
-      }
-
-      // Per-tier decorations
-      if (dripEnabled) buildDrips(tier.radius, tier.top, tier.bottom);
-      if (pearlsEnabled) buildPearls(tier.bottom, tier.radius);
-      if (ribbonEnabled) buildRibbon(tier.bottom, tier.radius);
-      if (pipingEnabled) buildPiping(tier.top, tier.bottom, tier.radius);
-    });
-
-    // Top-tier-only decorations
-    const top = tierGeoms[tierCount - 1];
-    if (sprinklesEnabled) buildSprinkles(top.top, top.radius - 0.05);
-    if (candlesEnabled) buildCandles(top.top, top.radius - 0.09);
-  }
-
-  // Tier UI
-  function updateTierUI() {
-    tierLabelEl.textContent = tierCount === 1 ? '1 Tier' : `${tierCount} Tiers`;
-    removeTierBtn.disabled = tierCount <= 1;
-    addTierBtn.disabled = tierCount >= 3;
-    targetTierSel.innerHTML = '';
-    for (let i = 0; i < tierCount; i++) {
-      const opt = document.createElement('option');
-      opt.value = i; opt.textContent = `Tier ${i + 1}`;
-      targetTierSel.appendChild(opt);
-    }
-    imageTier = Math.min(imageTier, tierCount - 1);
-    targetTierSel.value = imageTier;
-  }
-
-  function showEditor(idx) {
-    if (idx < 0 || idx >= tierCount) return;
-    selectedTier = idx;
-    tierNameEl.textContent = `Tier ${idx + 1}`;
-    diamInputEl.value = tiers[idx].diameter;
-    heightInputEl.value = tiers[idx].height;
-    floatEditorEl.classList.add('show');
-  }
-
-  function hideEditor() {
-    selectedTier = null;
-    floatEditorEl.classList.remove('show');
-  }
-
-  function setDiameter(v) {
-    if (selectedTier === null) return;
-    tiers[selectedTier].diameter = Math.max(10, Math.min(35, Number(v) || 10));
-    diamInputEl.value = tiers[selectedTier].diameter;
-    rebuild();
-  }
-
-  function setHeight(v) {
-    if (selectedTier === null) return;
-    tiers[selectedTier].height = Math.max(6, Math.min(20, Number(v) || 6));
-    heightInputEl.value = tiers[selectedTier].height;
-    rebuild();
-  }
-
-  // Tier editor events
-  $('closeEditor').addEventListener('click', hideEditor);
-  diamInputEl.addEventListener('change', () => setDiameter(diamInputEl.value));
-  heightInputEl.addEventListener('change', () => setHeight(heightInputEl.value));
-  $('diamMinus').addEventListener('click', () => setDiameter(Number(diamInputEl.value) - 1));
-  $('diamPlus').addEventListener('click', () => setDiameter(Number(diamInputEl.value) + 1));
-  $('heightMinus').addEventListener('click', () => setHeight(Number(heightInputEl.value) - 1));
-  $('heightPlus').addEventListener('click', () => setHeight(Number(heightInputEl.value) + 1));
-
-  addTierBtn.addEventListener('click', () => { tierCount = Math.min(3, tierCount + 1); updateTierUI(); rebuild(); });
-  removeTierBtn.addEventListener('click', () => {
-    tierCount = Math.max(1, tierCount - 1);
-    if (selectedTier !== null && selectedTier >= tierCount) hideEditor();
-    updateTierUI(); rebuild();
-  });
-
-  // View buttons
-  function setSideView() {
-    azimuth = 0; elevation = 0.22; zoomDistance = 11;
-    sideViewBtn.classList.add('active'); topViewBtn.classList.remove('active');
-    setCameraFromState();
-  }
-  function setTopView() {
-    azimuth = 0; elevation = Math.PI / 2 - 0.05; zoomDistance = 11.8;
-    topViewBtn.classList.add('active'); sideViewBtn.classList.remove('active');
-    setCameraFromState();
-  }
-  sideViewBtn.addEventListener('click', setSideView);
-  topViewBtn.addEventListener('click', setTopView);
-  $('zoomIn').addEventListener('click', () => setZoom(zoomDistance - 1));
-  $('zoomOut').addEventListener('click', () => setZoom(zoomDistance + 1));
-
-  // Upload
-  uploadIn.addEventListener('change', () => {
-    const file = uploadIn.files?.[0];
-    if (!file) return;
-    if (!['image/jpeg', 'image/png'].includes(file.type)) {
-      fileNameEl.textContent = 'Please choose a JPG or PNG image';
-      uploadIn.value = '';
-      return;
-    }
-    fileNameEl.textContent = file.name;
-    const reader = new FileReader();
-    reader.onload = e => {
-      const img = new Image();
-      img.onload = () => { uploaded = img; imageTier = Number(targetTierSel.value) || 0; rebuild(); };
-      img.src = e.target.result;
-    };
-    reader.readAsDataURL(file);
-  });
-
-  $('removeImage').addEventListener('click', () => {
-    uploaded = null; uploadIn.value = ''; fileNameEl.textContent = 'No image selected'; rebuild();
-  });
-
-  targetTierSel.addEventListener('change', () => { imageTier = Number(targetTierSel.value); rebuild(); });
-
-  sidePlacementBtn.addEventListener('click', () => {
-    placement = 'side';
-    sidePlacementBtn.classList.add('active'); topPlacementBtn.classList.remove('active'); rebuild();
-  });
-  topPlacementBtn.addEventListener('click', () => {
-    placement = 'top';
-    topPlacementBtn.classList.add('active'); sidePlacementBtn.classList.remove('active'); rebuild();
-  });
-
-  artSizeIn.addEventListener('input', () => { $('artSizeOut').textContent = `${artSizeIn.value}%`; rebuild(); });
-  artAroundIn.addEventListener('input', () => { $('artAroundOut').textContent = `${artAroundIn.value}°`; rebuild(); });
-
-  // Colour swatches
-  root.querySelectorAll('.swatch').forEach(btn => {
-    btn.addEventListener('click', () => {
-      icing = btn.dataset.color;
-      customColorIn.value = icing;
-      root.querySelectorAll('.swatch').forEach(s => s.classList.toggle('active', s === btn));
-      rebuild();
-    });
-  });
-  customColorIn.addEventListener('input', () => { icing = customColorIn.value; rebuild(); });
-
-  // Drip
-  dripToggleChk.addEventListener('change', () => {
-    dripEnabled = dripToggleChk.checked;
-    dripOptionsEl.style.display = dripEnabled ? 'block' : 'none';
-    rebuild();
-  });
-  root.querySelectorAll('.drip-swatch').forEach(btn => {
-    btn.addEventListener('click', () => {
-      dripColor = btn.dataset.dripcolor;
-      $('dripCustomColor').value = dripColor;
-      root.querySelectorAll('.drip-swatch').forEach(b => b.classList.toggle('active', b === btn));
-      rebuild();
-    });
-  });
-  $('dripCustomColor').addEventListener('input', e => { dripColor = e.target.value; rebuild(); });
-
-  // Decorations
-  $('btnSprinkles').addEventListener('click', () => {
-    sprinklesEnabled = !sprinklesEnabled;
-    $('btnSprinkles').classList.toggle('active', sprinklesEnabled);
-    rebuild();
-  });
-
-  $('btnCandles').addEventListener('click', () => {
-    candlesEnabled = !candlesEnabled;
-    $('btnCandles').classList.toggle('active', candlesEnabled);
-    $('candleCountRow').style.display = candlesEnabled ? 'flex' : 'none';
-    rebuild();
-  });
-  $('candleMinus').addEventListener('click', () => {
-    candleCount = Math.max(1, candleCount - 1);
-    $('candleCountLabel').textContent = candleCount;
-    rebuild();
-  });
-  $('candlePlus').addEventListener('click', () => {
-    candleCount = Math.min(12, candleCount + 1);
-    $('candleCountLabel').textContent = candleCount;
-    rebuild();
-  });
-
-  $('btnPearls').addEventListener('click', () => {
-    pearlsEnabled = !pearlsEnabled;
-    $('btnPearls').classList.toggle('active', pearlsEnabled);
-    $('pearlColorRow').style.display = pearlsEnabled ? 'block' : 'none';
-    rebuild();
-  });
-  root.querySelectorAll('[data-pearlcolor]').forEach(btn => {
-    btn.addEventListener('click', () => {
-      pearlColor = btn.dataset.pearlcolor;
-      root.querySelectorAll('[data-pearlcolor]').forEach(b => b.classList.toggle('active', b === btn));
-      rebuild();
-    });
-  });
-
-  $('btnRibbon').addEventListener('click', () => {
-    ribbonEnabled = !ribbonEnabled;
-    $('btnRibbon').classList.toggle('active', ribbonEnabled);
-    $('ribbonColorRow').style.display = ribbonEnabled ? 'block' : 'none';
-    rebuild();
-  });
-  root.querySelectorAll('[data-ribboncolor]').forEach(btn => {
-    btn.addEventListener('click', () => {
-      ribbonColor = btn.dataset.ribboncolor;
-      $('ribbonCustomColor').value = ribbonColor;
-      root.querySelectorAll('[data-ribboncolor]').forEach(b => b.classList.toggle('active', b === btn));
-      rebuild();
-    });
-  });
-  $('ribbonCustomColor').addEventListener('input', e => { ribbonColor = e.target.value; rebuild(); });
-
-  // Piping
-  $('btnPiping').addEventListener('click', () => {
-    pipingEnabled = !pipingEnabled;
-    $('btnPiping').classList.toggle('active', pipingEnabled);
-    $('pipingRow').style.display = pipingEnabled ? 'block' : 'none';
-    rebuild();
-  });
-  function setPipingStyle(s) {
-    pipingStyle = s;
-    ['rosettes', 'shells', 'rope'].forEach(k => {
-      const el = $('piping' + k.charAt(0).toUpperCase() + k.slice(1));
-      if (el) el.classList.toggle('active', k === s);
-    });
-    rebuild();
-  }
-  $('pipingRosettes').addEventListener('click', () => setPipingStyle('rosettes'));
-  $('pipingShells').addEventListener('click', () => setPipingStyle('shells'));
-  $('pipingRope').addEventListener('click', () => setPipingStyle('rope'));
-  root.querySelectorAll('[data-pipingcolor]').forEach(btn => {
-    btn.addEventListener('click', () => {
-      pipingColor = btn.dataset.pipingcolor;
-      $('pipingCustomColor').value = pipingColor;
-      root.querySelectorAll('[data-pipingcolor]').forEach(b => b.classList.toggle('active', b === btn));
-      rebuild();
-    });
-  });
-  $('pipingCustomColor').addEventListener('input', e => { pipingColor = e.target.value; rebuild(); });
-
-  boardChk.addEventListener('change', rebuild);
-
-  // Tier picking
-  function pickTier(clientX, clientY) {
-    const rect = renderer.domElement.getBoundingClientRect();
-    mouseVec.x = ((clientX - rect.left) / rect.width) * 2 - 1;
-    mouseVec.y = -((clientY - rect.top) / rect.height) * 2 + 1;
-    raycaster.setFromCamera(mouseVec, camera);
-    const hits = raycaster.intersectObjects(tierMeshes, false);
-    if (hits.length && Number.isInteger(hits[0].object.userData.tierIndex)) {
-      showEditor(hits[0].object.userData.tierIndex);
-    }
-  }
-
-  // Pointer / touch input
-  const pointers = new Map();
-  let gestureMode = 'none';
-  let rotLast = null;
-  let tapStart = null;
-  let pinchDist0 = 0, pinchZoom0 = 0;
-
-  function getPinchDist() {
-    const pts = [...pointers.values()];
-    return pts.length === 2 ? Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y) : 0;
-  }
-
-  renderer.domElement.addEventListener('pointerdown', e => {
-    e.preventDefault();
-    renderer.domElement.setPointerCapture(e.pointerId);
-    pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
-    renderer.domElement.classList.add('dragging');
-    if (pointers.size === 1) {
-      gestureMode = 'rotate';
-      rotLast = { x: e.clientX, y: e.clientY };
-      tapStart = { x: e.clientX, y: e.clientY, t: performance.now() };
-    } else if (pointers.size === 2) {
-      gestureMode = 'pinch'; rotLast = null; tapStart = null;
-      pinchDist0 = getPinchDist(); pinchZoom0 = zoomDistance;
-    }
-  });
-
-  renderer.domElement.addEventListener('pointermove', e => {
-    if (!pointers.has(e.pointerId)) return;
-    e.preventDefault();
-    pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
-    if (gestureMode === 'pinch' && pointers.size === 2) {
-      const d = getPinchDist();
-      if (d && pinchDist0) setZoom(pinchZoom0 / (d / pinchDist0));
-    } else if (gestureMode === 'rotate' && pointers.size === 1 && rotLast) {
-      const dx = e.clientX - rotLast.x, dy = e.clientY - rotLast.y;
-      if (tapStart && Math.hypot(e.clientX - tapStart.x, e.clientY - tapStart.y) > 7) tapStart = null;
-      azimuth -= dx * 0.011; elevation += dy * 0.0085;
-      rotLast = { x: e.clientX, y: e.clientY };
-      setCameraFromState();
-    }
-  });
-
-  function endPointer(e) {
-    const wasTap = gestureMode === 'rotate' && pointers.size === 1 && tapStart &&
-      Math.hypot(e.clientX - tapStart.x, e.clientY - tapStart.y) <= 7 &&
-      performance.now() - tapStart.t < 450;
-    pointers.delete(e.pointerId);
-    if (wasTap) pickTier(e.clientX, e.clientY);
-    if (pointers.size === 0) {
-      gestureMode = 'none'; rotLast = null; tapStart = null;
-      pinchDist0 = 0; pinchZoom0 = 0;
-      renderer.domElement.classList.remove('dragging');
-    }
-  }
-
-  renderer.domElement.addEventListener('pointerup', endPointer);
-  renderer.domElement.addEventListener('pointercancel', endPointer);
-  renderer.domElement.addEventListener('wheel', e => {
-    e.preventDefault();
-    setZoom(zoomDistance + Math.sign(e.deltaY) * 0.75);
-  }, { passive: false });
-
-  // Resize
-  function resize() {
-    const w = host.clientWidth;
-    const h = window.innerWidth <= 460 ? 540 : 590;
-    renderer.setSize(w, h, false);
-    camera.aspect = w / h;
-    camera.updateProjectionMatrix();
-  }
-  window.addEventListener('resize', resize);
-
-  // Init
-  resize();
-  updateTierUI();
-  rebuild();
-  setSideView();
-
-  function animate() {
-    requestAnimationFrame(animate);
-    renderer.render(scene, camera);
-  }
-  animate();
-}
+renderProducts();
 </script>
-</section>
-</body>
-</html>
